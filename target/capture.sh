@@ -1,7 +1,8 @@
 #!/bin/sh
-# Run on the QNX 8.0 target (QEMU or board) as root.
-# Captures a 4 second kernel trace while rtbench runs, then converts it to
-# text with traceprinter so kevgate can read it on the host.
+# Run on the QNX 8.0 target (VM or board) as root.
+# Captures a 4 second kernel trace while rtbench runs. traceprinter is a host
+# tool in QNX SDP 8.0, so convert the .kev on the host:
+#   traceprinter -f clean.kev > clean.txt
 #   ./capture.sh none       -> clean.kev / clean.txt
 #   ./capture.sh hog        -> hog.kev / hog.txt
 #   ./capture.sh inversion  -> inversion.kev / inversion.txt
@@ -14,5 +15,4 @@ TL=$!
 sleep 1
 ./rtbench -p 1000 -n 2000 -f "$FAULT"
 wait $TL
-traceprinter -f /tmp/$NAME.kev > /tmp/$NAME.txt
-echo "wrote /tmp/$NAME.kev and /tmp/$NAME.txt"
+echo "wrote /tmp/$NAME.kev, copy it to the host and run traceprinter -f $NAME.kev > $NAME.txt"
