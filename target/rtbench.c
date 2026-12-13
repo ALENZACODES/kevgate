@@ -207,7 +207,7 @@ int main(int argc, char **argv)
     struct _clockperiod cp = { 100000, 0 }, old_cp;
     int tick_set = ClockPeriod(CLOCK_REALTIME, &cp, &old_cp, 0) == 0;
     if (!tick_set)
-        fprintf(stderr, "rtbench: could not set a 100 us clock tick, results will be coarse\n");
+        fprintf(stderr, "rtbench: could not set a 100 us clock tick (%s), results will be coarse\n", strerror(errno));
 #endif
     pthread_mutexattr_t ma;
     pthread_mutexattr_init(&ma);
