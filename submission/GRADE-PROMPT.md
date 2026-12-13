@@ -10,7 +10,7 @@ Score it 0 to 100. Use the four official criteria, equally weighted (25 points e
 
 Then list the exact fixes that would raise the score the most, in order of points gained. For each fix say what to change, in which file or field, and how many points you expect it to add. Be concrete: name the file, function, sentence, or video shot. Flag anything that would fail Stage One (the pass or fail check that the project genuinely builds for or runs on QNX 8.0), anything that reads as overclaiming, and any rule problem.
 
-Be honest about one known gap: at the time of this draft the real traces from QNX 8.0 on QEMU have not been captured yet. Lines marked [REAL RUN] will be filled with real numbers, and the fixtures are synthetic. Grade the draft as is, and also say what score it would reach once the real run and video are in place.
+Known state: the real traces were captured on QNX SDP 8.0 running in a VirtualBox VM (one CPU) and are committed in traces/. The demo video is not recorded yet, so grade the video script as the plan for it, and say what score the entry would reach once a video that follows the script is uploaded. Unit-test fixtures in fixtures/ are synthetic and labelled as such; the traces/ files are real.
 
 ## Official requirements (from the hackathon page)
 
@@ -29,10 +29,6 @@ Deadline: Tuesday, Dec 15, 2026, 2:00 PM ET
 Category to select: Developer Tooling & Host Tools
 Also eligible for (no extra field): Best Use of QNX-specific Technologies, Community Choice
 
-BEFORE SUBMIT, update every line marked [REAL RUN] with numbers from the real QNX 8.0 traces, and delete this note. Do not submit with synthetic numbers presented as real.
-
----
-
 ## Project name
 
 kevgate
@@ -43,7 +39,7 @@ Timing tests for QNX 8.0: turn a kernel trace into a PASS or FAIL that can break
 
 ## Built with
 
-C, Python, QNX SDP 8.0, qcc, tracelogger, traceprinter, QEMU, GitHub Actions
+C, Python, QNX SDP 8.0, qcc, tracelogger, traceprinter, VirtualBox, GitHub Actions
 
 ## Try it out links
 
@@ -81,13 +77,20 @@ The repo also has rtbench, a small QNX 8.0 workload: a 1 kHz SCHED_FIFO control 
 - `kevgate/metrics.py` replays the THREAD class events per CPU to know who was running when, which is how it attributes CPU time during a mutex wait.
 - No dependencies beyond the Python standard library, so it drops into any CI runner. GitHub Actions runs the unit tests, a host build of rtbench, and both a passing and a failing gate.
 
-[REAL RUN] Target: QNX 8.0 on QEMU x86_64, one CPU, image built with mkqnximage. Clean run: wake latency p99 __ us, max __ us. Hog run: max __ us. Inversion run: longest mutex wait __ us, intruder thread named as tid 4.
+Real results (QNX SDP 8.0, x86_64 VirtualBox VM with one CPU, image built with `mkqnximage --type=vbox`, 2,000 cycles at 1 kHz per trace):
+
+- Clean run: PASS. Wake latency p99 122 us, cycle time p99 218 us, longest mutex wait 103 us.
+- Hog run (a priority 41 thread burning 400 us every 5 ms): FAIL. Wake latency p99 448 us against a 250 us limit.
+- Inversion run (mutex switched to PTHREAD_PRIO_NONE plus a priority 25 thread): FAIL. The control thread waited up to 1,050 us on the mutex (limit 400 us), cycle time p99 was 513 us, and kevgate raised 24 priority inversion candidates. In every one the thread that ran during the wait was thread 4, the middle priority thread.
+- Five clean runs all pass the same budget. The limits were set from those five runs, which is a small sample, and the traces are in `traces/CALIBRATION.md`.
 
 ### Challenges I ran into
 
 - traceprinter prints only the low 32 bits of the cycle counter most of the time, so a two second trace at a few GHz rolls over. The parser rebuilds a monotonic count from CONTROL TIME events and rollover.
 - Fast mode trace events do not carry thread priorities. Rather than guess, kevgate reports inversion candidates with evidence: how long the wait was and exactly which threads ran during it.
 - On QNX the default mutex protocol already uses priority inheritance, so the inversion fault has to switch to PTHREAD_PRIO_NONE on purpose. That is a nice result in itself: the clean run shows QNX doing its job.
+- In a VM the host steals the CPU for milliseconds at random, so maximum latency and jitter cannot tell a fault from noise. I captured five clean runs, found which metrics still separated the faults (p99 wake latency, p99 cycle time, longest mutex wait), and set the budget on those. The numbers are in `traces/CALIBRATION.md`.
+- QNX 8.0 returned "Not supported" when rtbench asked for a 100 us clock tick, so the loop runs on the default timer behaviour of the VM and its period error is wider than on hardware.
 
 ### Accomplishments that I'm proud of
 
@@ -102,7 +105,7 @@ How much the kernel already tells you. Ready, running and mutex states with cycl
 
 - Read `.kev` binary files directly so the host does not need traceprinter.
 - Budgets per thread for several threads in one run.
-- A GitHub Action that boots a QNX QEMU image, runs the workload and gates the pull request.
+- A GitHub Action that boots a QNX image, runs the workload and gates the pull request.
 - Interrupt latency checks from INT_ENTR and INT_EXIT events.
 
 ## Evidence of QNX use (point reviewers to files)
@@ -112,11 +115,11 @@ How much the kernel already tells you. Ready, running and mutex states with cycl
 - `target/capture.sh`: tracelogger and traceprinter on the target
 - `kevgate/parser.py`: parser for traceprinter output of QNX kernel event logs
 - `kevgate/metrics.py`: QNX THREAD class state replay
-- [REAL RUN] `traces/`: real traceprinter output captured on QNX 8.0
+- `traces/clean.txt`, `traces/hog.txt`, `traces/inversion.txt`: real traceprinter output captured on QNX 8.0.0 (header shows TRACE_SYS_RELEASE 8.0.0 and the procnto-smp-instr kernel)
 
 ## Build and run instructions (QNX version, target, toolchain)
 
-QNX SDP 8.0 (QNX Everywhere). Target: QEMU x86_64 from mkqnximage, one CPU. Toolchain: qcc with gcc_ntox86_64. Host tool: Python 3.12+. Full steps are in the README.
+QNX SDP 8.0 (QNX Everywhere). Target: x86_64 VirtualBox VM from `mkqnximage --type=vbox --arch=x86_64 --cpu=1` (QEMU on an Ubuntu host and a Raspberry Pi 5 use the same steps). Toolchain: qcc with gcc_ntox86_64 (gcc 12.2.0). Host tool: Python 3.12+, standard library only. Full steps are in the README.
 
 ## Codelab / tutorial URL (optional bonus field)
 
@@ -137,24 +140,31 @@ You capture a trace with `tracelogger` while your real-time code runs, convert i
 
 The point: a timing regression should break CI the same way a failing unit test does, instead of showing up weeks later as a field bug.
 
-![kevgate HTML report for a run with a seeded priority inversion](docs/report-inversion.png)
-
-## Status (be clear about what is proven)
+## Status
 
 | Part | State |
 |---|---|
-| Trace parser for traceprinter text | Done. Unit tests use lines taken from the QNX SDP 8.0 SAT guide example output. |
-| Metrics, budget checks, inversion detector, diff mode | Done, 9 unit tests pass on Linux with Python 3.12+. |
+| Trace parser for traceprinter text | Done. Tested on lines from the QNX SDP 8.0 guide and on real traces from QNX 8.0 (`traces/`). |
+| Metrics, budget checks, inversion detector, diff mode | Done. 12 unit tests pass on Linux and Windows with Python 3.12+. |
 | Text, JSON, JUnit XML and HTML output | Done. |
-| `target/rtbench.c` workload with three seeded modes | Written for QNX 8.0 (TraceEvent user events, ThreadCtl run mask, SCHED_FIFO, PTHREAD_PRIO_INHERIT vs PTHREAD_PRIO_NONE). Compiles and runs on Linux in host mode. Not yet built with qcc. |
-| Real traces from QNX 8.0 on QEMU | **Not captured yet.** The fixtures in `fixtures/` are synthetic files in traceprinter format, made by `tools/synth_trace.py`. kevgate prints a note whenever it reads one. |
+| `target/rtbench.c` workload with three modes | Built with `qcc -Vgcc_ntox86_64` from QNX SDP 8.0 and run on QNX 8.0 in a VirtualBox VM. |
+| Real traces from QNX 8.0 | Captured, in `traces/`. Details and the calibration runs are in `traces/CALIBRATION.md`. |
+| `fixtures/synthetic-*.txt` | Made-up files in traceprinter format, used only by the unit tests. kevgate prints a note whenever it reads one. |
 
-This table will be updated with real numbers once the traces from a QNX 8.0 QEMU target are committed under `traces/`.
+Results on the real traces (one CPU QNX 8.0 VM, 2,000 cycles at 1 kHz):
+
+| Trace | Verdict | Why |
+|---|---|---|
+| `traces/clean.txt` | PASS | wake latency p99 122 us (limit 250), cycle time p99 218 us (limit 350), longest mutex wait 103 us (limit 400) |
+| `traces/hog.txt` | FAIL | wake latency p99 448 us, limit 250 |
+| `traces/inversion.txt` | FAIL | longest mutex wait 1050 us (limit 400), cycle time p99 513 us (limit 350), 24 priority inversion candidates, all naming thread 4 |
+
+HTML reports for the three real traces are in `docs/` (`report-clean.html`, `report-hog.html`, `report-inversion.html`). Open them in any browser.
 
 ## How it works
 
 ```
-QNX 8.0 target (QEMU x86_64 or Raspberry Pi 5)          Host (Linux, macOS, Windows)
+QNX 8.0 target (VM or Raspberry Pi 5)                   Host (Linux, macOS, Windows)
   rtbench  --TraceEvent() user events-->                  kevgate check run.txt --budget rtbench.toml
   tracelogger -s 4 -f run.kev   --.kev-->  traceprinter -->   PASS / FAIL, HTML, JUnit XML
 ```
@@ -176,10 +186,10 @@ Needs Python 3.12 or newer. No packages to install.
 
 ```
 python3 -m unittest discover -s tests -v
-python3 -m kevgate check fixtures/synthetic-clean.txt --budget budgets/rtbench.toml
-python3 -m kevgate check fixtures/synthetic-inversion.txt --budget budgets/rtbench.toml --html report.html --junit kevgate.xml
-python3 -m kevgate diff fixtures/synthetic-clean.txt fixtures/synthetic-hog.txt --budget budgets/rtbench.toml
-python3 -m kevgate threads fixtures/synthetic-hog.txt
+python3 -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
+python3 -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml --html report.html --junit kevgate.xml
+python3 -m kevgate diff traces/clean.txt traces/hog.txt --budget budgets/rtbench.toml
+python3 -m kevgate threads traces/inversion.txt
 ```
 
 If `traceprinter` from QNX SDP 8.0 is on your PATH (after sourcing `qnxsdp-env.sh`), you can pass the `.kev` file directly.
@@ -188,26 +198,35 @@ Exit codes: 0 all checks pass, 1 a budget is broken, 2 the input could not be re
 
 ## Build and run on QNX 8.0
 
-- QNX version: QNX SDP 8.0 (QNX Everywhere, free non-commercial licence)
-- Target: QEMU x86_64 image made with `mkqnximage`, with one CPU (`-smp 1`) so the seeded faults are repeatable. A Raspberry Pi 5 with the QNX 8.0 image also works with `make VARIANT=aarch64le`.
-- Toolchain: `qcc -Vgcc_ntox86_64`
+- QNX version: QNX SDP 8.0 (QNX Everywhere, free non-commercial licence), kernel `procnto-smp-instr`
+- Target used for the committed traces: x86_64 VirtualBox VM (7.2.22) made with `mkqnximage --type=vbox --arch=x86_64 --cpu=1`, host Windows 11. QEMU on an Ubuntu host and a Raspberry Pi 5 (`make VARIANT=aarch64le`) are the other documented targets and use the same steps.
+- Toolchain: `qcc -Vgcc_ntox86_64` (gcc 12.2.0)
+
+Windows host, from a command prompt:
 
 ```
-source ~/qnx800/qnxsdp-env.sh
-cd target && make                      # builds rtbench with qcc
-scp rtbench capture.sh root@<target-ip>:/tmp/
-ssh root@<target-ip> 'cd /tmp && ./capture.sh none && ./capture.sh hog && ./capture.sh inversion'
-scp root@<target-ip>:/tmp/*.txt ../traces/
-cd .. && python3 -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
+call C:\Users\you\qnx800\qnxsdp-env.bat
+cd target && qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -o rtbench rtbench.c
+mkqnximage --type=vbox --arch=x86_64 --cpu=1 --hostname=kevgate --ip=192.168.56.101 --ssh-ident=%USERPROFILE%\.ssh\id_ed25519.pub --build --run
+scp rtbench capture.sh root@192.168.56.101:/tmp/
+ssh root@192.168.56.101 "cd /tmp && ./capture.sh none && ./capture.sh hog && ./capture.sh inversion"
+scp root@192.168.56.101:/tmp/*.kev .
+for %n in (clean hog inversion) do traceprinter -f %n.kev > %n.txt
 ```
 
-`capture.sh` runs `tracelogger -s 4 -f /tmp/<name>.kev` while rtbench does 2,000 cycles at 1 kHz, then converts the trace with `traceprinter`. Tracing needs the instrumented kernel (procnto-smp-instr) on the target. If tracelogger reports an error, check which kernel your image boots.
+On Linux, `source ~/qnx800/qnxsdp-env.sh` and the same commands (use `--type=qemu` on Ubuntu). `capture.sh` runs `tracelogger -s 4 -f /tmp/<name>.kev` while rtbench does 2,000 cycles at 1 kHz. `traceprinter` is a host tool in the SDP, so the `.kev` is converted on the host. Then:
+
+```
+python3 -m kevgate check clean.txt --budget budgets/rtbench.toml
+```
+
+Tip: with the VirtualBox virtio network card, OpenSSH from Windows can fail with "Corrupted MAC on input". Adding `-o Ciphers=aes128-ctr -o MACs=hmac-sha2-256` to ssh and scp worked.
 
 rtbench modes:
 
 - `-f none`: control thread at SCHED_FIFO 40 shares a PTHREAD_PRIO_INHERIT mutex with a logger at priority 10.
 - `-f hog`: a thread at priority 41 burns 400 us every 5 ms, so wake latency jumps.
-- `-f inversion`: the mutex switches to PTHREAD_PRIO_NONE and a thread at priority 25 burns 2 ms every 7 ms, so the control thread waits behind a lower priority thread. On QNX the default mutex protocol uses priority inheritance, which is why the clean run does not show this.
+- `-f inversion`: the mutex switches to PTHREAD_PRIO_NONE. The moment the logger takes the lock it wakes a thread at priority 25, which burns 2 ms and preempts the logger, so the control thread waits behind a lower priority thread. On QNX the default mutex protocol uses priority inheritance, which is why the clean run does not show this.
 
 rtbench also prints its own measured lateness at the end, as a cross-check against what kevgate reads from the trace.
 
@@ -233,45 +252,76 @@ cycle_end = 101
 
 [budget]
 period_us = 1000
-wake_latency_p99_us = 60
-wake_latency_max_us = 150
-jitter_max_us = 150
-exec_max_us = 400
-mutex_block_max_us = 200
+wake_latency_p99_us = 250
+exec_p99_us = 350
+mutex_block_max_us = 400
+jitter_max_us = 15000
 missed_cycles_max = 0
 ```
 
-Any check you leave out is skipped. Use it on your own code by adding the two TraceEvent() markers to your loop and pointing `process` and `tid` at your thread.
+Other keys: `wake_latency_max_us`, `exec_max_us`, `jitter_max_us`. Any check you leave out is skipped. These limits were calibrated on five clean runs in a VM (see `traces/CALIBRATION.md`), where host stalls make maximum values unusable. On real hardware, tighten them. To use kevgate on your own code, add the two TraceEvent() markers to your loop and point `process` and `tid` at your thread.
 
 ## Limits
 
 - Inversion detection is a heuristic based on who ran during the wait. Fast mode traces do not carry thread priorities, so kevgate does not claim a definite inversion, only a candidate with the evidence.
 - Multi-CPU traces are parsed, but the inversion evidence is clearest with the workload pinned to one CPU.
-- The parser has been checked against the documented traceprinter format. It will be checked again against real QNX 8.0 output when traces are captured.
+- The parser is tested on the documented traceprinter format and on real QNX 8.0.0 output. It has only seen traceprinter version 1.02 output from one kernel build.
+- The committed traces come from a VM, so absolute numbers say little about real hardware. What the repo shows is that the same budget separates clean runs from seeded faults.
+- The timing limits come from five clean runs, a small sample.
 
 ## Licence
 
 MIT. Copyright 2026 John Khan, Toronto, Ontario.
 
 
+## Calibration and real trace notes (traces/CALIBRATION.md)
+
+# Real traces and how the budget was set
+
+All traces here were captured on QNX SDP 8.0 (kernel `procnto-smp-instr`, version string 2026/10/30) running as a one CPU VirtualBox 7.2.22 VM on a Windows 11 host (Intel i9-12900K). The image came from `mkqnximage --type=vbox --arch=x86_64 --cpu=1`. `rtbench` was built with `qcc -Vgcc_ntox86_64`, traced with `tracelogger -s 4`, and converted on the host with `traceprinter` from the SDP.
+
+Committed traces: `clean.txt` (clean run 1 below), `hog.txt`, `inversion.txt`. Each is 2,000 cycles at a 1 ms period, 4 s of kernel events.
+
+| Run | wake p99 (us) | wake max (us) | exec p99 (us) | longest mutex wait (us) | jitter max (us) |
+|---|---|---|---|---|---|
+| clean 1 (committed) | 122.1 | 346.8 | 217.5 | 102.5 | 4102 |
+| clean 2 | 109.0 | 1069.2 | 192.2 | 2.3 | 3581 |
+| clean 3 | 116.5 | 1908.4 | 213.1 | 2.8 | 2627 |
+| clean 4 | 48.3 | 113.2 | 140.0 | 0 | 6622 |
+| clean 5 | 132.7 | 198.1 | 187.0 | 0 | 1116 |
+| hog | 447.9 | 739.5 | 156.7 | 0 | 2635 |
+| inversion | 88.6 | 333.0 | 512.8 | 1050.0 | 2147 |
+
+What this says about the limits in `budgets/rtbench.toml`:
+
+- Maximum wake latency, maximum jitter and maximum cycle time are not usable as limits in this VM. Clean runs reach 1.9 ms wake latency and 6.6 ms jitter because the host stalls the VM at random, so a clean run can exceed a faulty one on those numbers. The budget leaves them out, or uses a loose guard.
+- Wake latency p99 separates the `hog` fault (448 us) from all five clean runs (48 to 133 us). The limit is 250 us.
+- Cycle time p99 and the longest mutex wait separate the `inversion` fault (513 us and 1050 us) from the clean runs (at most 218 us and 103 us). The limits are 350 us and 400 us.
+- All five clean runs pass the committed budget. The two faulty runs fail. Five clean runs is a small sample, so on other hardware treat these limits as a starting point and recalibrate with your own clean runs.
+
+The 1 kHz loop in this VM is not clean: the median period error is about 30 us but the 99th percentile is near 1 ms, because the VM timer does not wake threads on exact 1 ms boundaries. rtbench tried to switch the system clock tick to 100 us with `ClockPeriod()`, and QNX 8.0 on this VM returned "Not supported", so that code was removed.
+
+Priority inversion evidence in `inversion.txt`: 48 mutex waits, 24 of them over budget with another thread running during the wait. In every one of those the thread that ran was thread 4 of rtbench (the middle priority thread), and the longest wait was 1050 us.
+
+
 ## Video script
 
 # kevgate demo video script
 
-Rules: under 3 minutes (judges need not watch past 3:00), uploaded to YouTube and set to **Public** (not unlisted), must show the project running on the device it was built for (QNX 8.0 on QEMU), no third-party trademarks or copyrighted music. Target length: 2:40.
+Rules: under 3 minutes (judges need not watch past 3:00), uploaded to YouTube and set to **Public** (not unlisted), must show the project running on the device it was built for (QNX 8.0 in a VirtualBox VM), no third-party trademarks or copyrighted music. Target length: 2:40.
 
-Recording setup: 1920x1080, terminal font 18 pt or larger, dark text on white. Left half: QEMU window or SSH session to the QNX 8.0 target. Right half: host terminal. No music. Voiceover recorded separately and laid over the screen capture. Title cards: white background, navy #011F5B text, red #990000 for FAIL.
+Recording setup: 1920x1080, terminal font 18 pt or larger, dark text on white. Left half: VirtualBox window or SSH session to the QNX 8.0 target. Right half: host terminal. No music. Voiceover recorded separately and laid over the screen capture. Title cards: white background, navy #011F5B text, red #990000 for FAIL.
 
-All numbers in the voiceover come from the real run. Replace every __ with what the terminal shows on the take you keep.
+The numbers below are from the committed real traces (traces/clean.txt, hog.txt, inversion.txt). If you record a fresh take, use what the terminal shows on that take instead.
 
 | Time | Screen (what to record) | Voiceover |
 |---|---|---|
 | 0:00 to 0:12 | Title card: "kevgate: timing tests for QNX 8.0". | QNX promises not just that your code runs, but when. kevgate checks that promise on every build. |
-| 0:12 to 0:30 | QEMU window booting the QNX 8.0 image, then `uname -a` on the target showing QNX 8.0. | This is QNX 8.0 running in QEMU on one CPU. On it I have rtbench, a 1 kHz control loop at SCHED_FIFO priority 40 that shares a mutex with a low priority logger. |
+| 0:12 to 0:30 | VirtualBox window booting the QNX 8.0 image, then `uname -a` on the target showing QNX 8.0. | This is QNX 8.0 running in a VirtualBox VM on one CPU. On it I have rtbench, a 1 kHz control loop at SCHED_FIFO priority 40 that shares a mutex with a low priority logger. |
 | 0:30 to 0:50 | Host: `cat target/rtbench.c` scrolled to the two `MARK(EV_START...)` and `MARK(EV_END...)` lines, then the `make` output from qcc. | The loop drops two TraceEvent markers per cycle. That is the only instrumentation. It builds with qcc for x86_64. |
 | 0:50 to 1:10 | Target: `./capture.sh none`. Show tracelogger and rtbench output, then the .kev and .txt files. | capture.sh runs tracelogger for four seconds while rtbench does two thousand cycles, then traceprinter turns the kernel trace into text. |
-| 1:10 to 1:30 | Host: `python3 -m kevgate check traces/clean.txt --budget budgets/rtbench.toml`. Hold on the PASS lines. Then `cat budgets/rtbench.toml` for two seconds. | kevgate reads the kernel's own ready, running and mutex events for that thread. Wake latency p99 is __ microseconds, max __, against a budget of 150. Every check passes. |
-| 1:30 to 1:55 | Target: `./capture.sh inversion`. Host: `kevgate check traces/inversion.txt ...`. Hold on the red FAIL lines and the inversion candidate line. | Now I switch the mutex from priority inheritance to none and add a middle priority thread. Same code, same budget. The longest mutex wait is now __ microseconds, and kevgate names thread 4, the middle priority thread, as the one that ran while the control loop waited. That is a priority inversion, found from the trace alone. |
+| 1:10 to 1:30 | Host: `python3 -m kevgate check traces/clean.txt --budget budgets/rtbench.toml`. Hold on the PASS lines. Then `cat budgets/rtbench.toml` for two seconds. | kevgate reads the kernel's own ready, running and mutex events for that thread. Wake latency p99 is 122 microseconds against a budget of 250, cycle time p99 is 218 against 350, and the longest mutex wait is 103 against 400. Every check passes. |
+| 1:30 to 1:55 | Target: `./capture.sh inversion`. Host: `kevgate check traces/inversion.txt ...`. Hold on the red FAIL lines and the inversion candidate line. | Now I switch the mutex from priority inheritance to none and add a middle priority thread. Same code, same budget. The control thread now waits up to 1,050 microseconds on the mutex, against a budget of 400, and kevgate names thread 4, the middle priority thread, as the one that ran while the control loop waited. That is a priority inversion, found from the trace alone. |
 | 1:55 to 2:10 | Host: `kevgate diff traces/clean.txt traces/inversion.txt --budget budgets/rtbench.toml`. | Diff mode shows exactly which numbers moved compared with the baseline. |
 | 2:10 to 2:25 | Browser: the HTML report for the inversion run, scroll once. Then the GitHub Actions page with the green check. | It also writes JUnit XML and this one page report, so a timing regression fails CI like any other test. |
 | 2:25 to 2:40 | End card: github.com/ALENZACODES/kevgate, "MIT licence". | kevgate is open source and needs nothing but Python. Point it at your own loop with two markers and a budget file. |
@@ -279,10 +329,11 @@ All numbers in the voiceover come from the real run. Replace every __ with what 
 Commands in order, for a clean take:
 
 ```
-# target (QNX 8.0 on QEMU)
+# target (QNX 8.0 in VirtualBox)
 uname -a
 cd /tmp && ./capture.sh none
 ./capture.sh inversion
+# host: copy the .kev files, then traceprinter -f clean.kev > clean.txt (and inversion)
 # host
 python3 -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
 python3 -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml --html report.html
@@ -291,11 +342,20 @@ python3 -m kevgate diff traces/clean.txt traces/inversion.txt --budget budgets/r
 
 Upload: YouTube title "kevgate: timing tests for QNX 8.0 kernel traces", visibility Public, description with the repo link. Check the link opens in a private window before pasting it into Devpost.
 
+How to record it (Windows host): the VM runs headless from mkqnximage, so record a terminal with an ssh session into it (`ssh -o Ciphers=aes128-ctr -o MACs=hmac-sha2-256 root@192.168.56.101`) next to a host terminal. Use the Windows Snipping Tool (Record) or OBS Studio, both free. For the boot shot, start the VM with a visible window: `VBoxManage startvm kevgate --type gui`, or open it from the VirtualBox Manager. Keep the captures tight on the terminals so the QNX uname line and the tracelogger lines are readable.
+
 
 ## Budget file (budgets/rtbench.toml)
 
 ```toml
 # Timing budget for the rtbench control loop (1 kHz, SCHED_FIFO priority 40).
+#
+# Calibrated on real traces from QNX SDP 8.0 running as a VirtualBox VM
+# (see traces/CALIBRATION.md). A VM on a busy Windows host has random stalls of
+# several milliseconds, so max-latency and max-jitter limits cannot separate a
+# fault from host noise there. The limits below are on the percentiles and on
+# the mutex wait, which did separate the seeded faults from five clean runs.
+# On real hardware, tighten them.
 [target]
 process = "rtbench"
 tid = 2              # the periodic control thread
@@ -307,11 +367,10 @@ cycle_end = 101      # USREVENT id emitted when the cycle work is done
 
 [budget]
 period_us = 1000
-wake_latency_p99_us = 60
-wake_latency_max_us = 150
-jitter_max_us = 150
-exec_max_us = 400
-mutex_block_max_us = 200
+wake_latency_p99_us = 250
+exec_p99_us = 350
+mutex_block_max_us = 400
+jitter_max_us = 15000   # guard against a lost cycle only, see note above
 missed_cycles_max = 0
 ```
 
@@ -334,7 +393,7 @@ missed_cycles_max = 0
  *   none       clean run, mutex uses PTHREAD_PRIO_INHERIT
  *   hog        a thread one level above the control thread burns CPU in bursts
  *   inversion  the mutex uses PTHREAD_PRIO_NONE and a middle priority thread
- *              burns CPU, so the control thread waits behind it (classic
+ *              burns CPU as soon as the logger takes the lock, so the control thread waits behind it (classic
  *              unbounded priority inversion)
  *
  * User events: 100 = cycle start, 101 = cycle end, 102 = logger took the
@@ -350,6 +409,7 @@ missed_cycles_max = 0
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
+#include <semaphore.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -368,11 +428,12 @@ missed_cycles_max = 0
 enum { EV_START = 100, EV_END = 101, EV_LOCK = 102 };
 enum fault { F_NONE, F_HOG, F_INVERSION };
 
-static long period_us = 1000, work_us = 100, hold_us = 300;
+static long period_us = 1000, work_us = 100, hold_us = 100;
 static int cycles = 2000, prio = 40;
 static enum fault fault = F_NONE;
 static pthread_mutex_t lock;
 static volatile int running = 1;
+static sem_t go;
 static long max_late_us, sum_late_us;
 
 static int64_t now_ns(void)
@@ -455,6 +516,8 @@ static void *logger(void *arg)
     for (int n = 0; running; n++) {
         pthread_mutex_lock(&lock);
         MARK(EV_LOCK, n, 0);
+        if (fault == F_INVERSION)
+            sem_post(&go); /* wakes the middle priority thread, which preempts us while we hold the lock */
         spin_us(hold_us);
         pthread_mutex_unlock(&lock);
         usleep(3000);
@@ -466,12 +529,28 @@ static void *interferer(void *arg)
 {
     (void)arg;
     pin_cpu0();
-    /* hog: 400 us bursts every 5 ms above the control thread.
-     * inversion: 2 ms bursts every 7 ms between logger and control. */
-    long burst = fault == F_HOG ? 400 : 2000, gap = fault == F_HOG ? 5000 : 7000;
+    if (fault == F_HOG) {
+        /* 400 us bursts every 5 ms, above the control thread. */
+        while (running) {
+            spin_us(400);
+            usleep(5000);
+        }
+        return NULL;
+    }
+    /* inversion: woken by the logger the moment it takes the lock. Runs at a
+     * priority between logger and control and burns 2 ms, so the logger cannot
+     * finish and the control thread, which needs the same lock, waits behind
+     * a thread of lower priority than itself. */
     while (running) {
-        spin_us(burst);
-        usleep(gap);
+        struct timespec dl;
+        clock_gettime(CLOCK_REALTIME, &dl);
+        dl.tv_nsec += 50 * 1000000L;
+        if (dl.tv_nsec >= 1000000000L) {
+            dl.tv_nsec -= 1000000000L;
+            dl.tv_sec++;
+        }
+        if (sem_timedwait(&go, &dl) == 0)
+            spin_us(2000);
     }
     return NULL;
 }
@@ -506,6 +585,7 @@ int main(int argc, char **argv)
     if (period_us <= 0 || cycles <= 0 || prio < 12)
         usage(argv[0]);
 
+    sem_init(&go, 0, 0);
     pthread_mutexattr_t ma;
     pthread_mutexattr_init(&ma);
     pthread_mutexattr_setprotocol(&ma, fault == F_INVERSION ? PTHREAD_PRIO_NONE : PTHREAD_PRIO_INHERIT);
@@ -672,11 +752,11 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
     return Metrics(_thread_key(trace, pid, tid), wake, jitter, exec_t, blocks, seen, missed, span)
 ```
 
-## Unit test run (Linux host, Python 3.13)
+## Unit test run (12 tests)
 
 ```
 test_clean_passes (test_kevgate.CheckTests.test_clean_passes) ... ok
-test_cli_exit_codes_and_outputs (test_kevgate.CheckTests.test_cli_exit_codes_and_outputs) ... /tmp/kevgate/tests/test_kevgate.py:100: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/kevgate/tests/_out.html' mode='r' encoding='UTF-8'>
+test_cli_exit_codes_and_outputs (test_kevgate.CheckTests.test_cli_exit_codes_and_outputs) ... /tmp/kevgate-repo/tests/test_kevgate.py:131: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/kevgate-repo/tests/_out.html' mode='r' encoding='UTF-8'>
 test_diff (test_kevgate.CheckTests.test_diff) ... ok
 test_hog_fails_on_latency_only (test_kevgate.CheckTests.test_hog_fails_on_latency_only) ... ok
 test_inversion_names_the_intruder (test_kevgate.CheckTests.test_inversion_names_the_intruder) ... ok
@@ -684,31 +764,63 @@ test_kev_without_traceprinter (test_kevgate.CheckTests.test_kev_without_tracepri
 test_doc_sample (test_kevgate.ParserTests.test_doc_sample) ... ok
 test_needs_header (test_kevgate.ParserTests.test_needs_header) ... ok
 test_rollover_is_monotonic (test_kevgate.ParserTests.test_rollover_is_monotonic) ... ok
-Ran 9 tests in 0.200s
+test_clean_passes (test_kevgate.RealTraceTests.test_clean_passes) ... ok
+test_hog_fails_on_wake_latency (test_kevgate.RealTraceTests.test_hog_fails_on_wake_latency) ... ok
+test_inversion_names_thread_4 (test_kevgate.RealTraceTests.test_inversion_names_thread_4) ... ok
+Ran 12 tests in 0.869s
 OK
 ```
 
-## Sample output, synthetic inversion fixture (first 20 lines)
+## kevgate output on the real traces
 
+clean:
 ```
-note: this trace is a synthetic fixture, not a capture from a QNX target
-target 241697/2 rtbench  QNX 8.0.0 x86_64  5044 events over 601.4 ms
-  wake_latency   n=516   p50=    14.8 us  p99=  1263.8 us  max=  1266.5 us
-  period_jitter  n=599   p50=    10.9 us  p99=  1265.4 us  max=  1269.4 us
-  exec_time      n=600   p50=   111.5 us  p99=  2245.5 us  max=  2246.7 us
-  cycles seen 600, missed 0, mutex waits 86
+target 1765400/2 rtbench  QNX 8.0.0 x86pc  41542 events over 4000.9 ms
+  wake_latency   n=1907  p50=    41.5 us  p99=   122.1 us  max=   346.8 us
+  period_jitter  n=1999  p50=    32.2 us  p99=   974.1 us  max=  4102.2 us
+  exec_time      n=2000  p50=   110.6 us  p99=   217.5 us  max=  1359.3 us
+  cycles seen 2000, missed 0, mutex waits 1
 
-  [FAIL] wake_latency_p99_us    measured    1263.8  limit      60.0
-  [FAIL] wake_latency_max_us    measured    1266.5  limit     150.0
-  [FAIL] jitter_max_us          measured    1269.4  limit     150.0
-  [FAIL] exec_max_us            measured    2246.7  limit     400.0
-  [FAIL] mutex_block_max_us     measured    2141.0  limit     200.0
+  [PASS] wake_latency_p99_us    measured     122.1  limit     250.0
+  [PASS] jitter_max_us          measured    4102.2  limit   15000.0
+  [PASS] exec_p99_us            measured     217.5  limit     350.0
+  [PASS] mutex_block_max_us     measured     102.5  limit     400.0
   [PASS] missed_cycles_max      measured       0.0  limit       0.0
-  [FAIL] priority inversion candidate at 4.21 ms: waited 2141 us on a mutex while 241697/4 rtbench ran 2001 us
-  [FAIL] priority inversion candidate at 11.22 ms: waited 2141 us on a mutex while 241697/4 rtbench ran 2001 us
-  [FAIL] priority inversion candidate at 18.22 ms: waited 2141 us on a mutex while 241697/4 rtbench ran 2001 us
-  [FAIL] priority inversion candidate at 25.22 ms: waited 2141 us on a mutex while 241697/4 rtbench ran 2001 us
-  [FAIL] priority inversion candidate at 32.21 ms: waited 2141 us on a mutex while 241697/4 rtbench ran 2001 us
-  ... and 81 more priority inversion candidates
 
+RESULT: PASS
+```
+hog:
+```
+target 1888280/2 rtbench  QNX 8.0.0 x86pc  39677 events over 4000.6 ms
+  wake_latency   n=974   p50=    14.8 us  p99=   447.9 us  max=   739.5 us
+  period_jitter  n=1999  p50=   888.8 us  p99=  1761.2 us  max=  2635.3 us
+  exec_time      n=2000  p50=   110.4 us  p99=   156.7 us  max=   932.2 us
+  cycles seen 2000, missed 0, mutex waits 0
+
+  [FAIL] wake_latency_p99_us    measured     447.9  limit     250.0
+  [PASS] jitter_max_us          measured    2635.3  limit   15000.0
+  [PASS] exec_p99_us            measured     156.7  limit     350.0
+  [PASS] mutex_block_max_us     measured       0.0  limit     400.0
+  [PASS] missed_cycles_max      measured       0.0  limit       0.0
+
+RESULT: FAIL
+```
+inversion (first lines):
+```
+target 1912856/2 rtbench  QNX 8.0.0 x86pc  45583 events over 4000.9 ms
+  wake_latency   n=1524  p50=    23.1 us  p99=    88.6 us  max=   333.0 us
+  period_jitter  n=1999  p50=   357.1 us  p99=  1717.1 us  max=  2147.4 us
+  exec_time      n=2000  p50=   110.5 us  p99=   512.8 us  max=  1162.2 us
+  cycles seen 2000, missed 0, mutex waits 48
+
+  [PASS] wake_latency_p99_us    measured      88.6  limit     250.0
+  [PASS] jitter_max_us          measured    2147.4  limit   15000.0
+  [FAIL] exec_p99_us            measured     512.8  limit     350.0
+  [FAIL] mutex_block_max_us     measured    1050.0  limit     400.0
+  [PASS] missed_cycles_max      measured       0.0  limit       0.0
+  [FAIL] priority inversion candidate at 1074.50 ms: waited 559 us on a mutex while 1912856/4 rtbench ran 457 us
+  [FAIL] priority inversion candidate at 1177.60 ms: waited 531 us on a mutex while 1912856/4 rtbench ran 426 us
+  [FAIL] priority inversion candidate at 1249.75 ms: waited 554 us on a mutex while 1912856/4 rtbench ran 450 us
+  [FAIL] priority inversion candidate at 1435.07 ms: waited 896 us on a mutex while 1912856/4 rtbench ran 794 us
+  [FAIL] priority inversion candidate at 1507.40 ms: waited 590 us on a mutex while 1912856/4 rtbench ran 488 us
 ```
