@@ -13,10 +13,18 @@ jobs:
       - name: Host build of rtbench (smoke test, no trace events)
         run: cc -O2 -Wall -Wextra -pthread -o rtbench-host target/rtbench.c && ./rtbench-host -n 200
       - name: Gate example, clean trace must pass
-        run: python -m kevgate check fixtures/synthetic-clean.txt --budget budgets/rtbench.toml --junit kevgate-clean.xml
+        run: python -m kevgate check fixtures/synthetic-clean.txt --budget budgets/synthetic.toml --junit kevgate-clean.xml
       - name: Gate example, seeded inversion must fail
         run: |
-          if python -m kevgate check fixtures/synthetic-inversion.txt --budget budgets/rtbench.toml > out.txt; then
+          if python -m kevgate check fixtures/synthetic-inversion.txt --budget budgets/synthetic.toml > out.txt; then
             echo "expected a failure"; exit 1
           fi
           tail -3 out.txt
+      - name: Real QNX 8.0 traces, clean must pass
+        run: python -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
+      - name: Real QNX 8.0 traces, seeded inversion must fail
+        run: |
+          if python -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml > out2.txt; then
+            echo "expected a failure"; exit 1
+          fi
+          tail -3 out2.txt

@@ -12,6 +12,7 @@ CHECKS = [
     ("wake_latency_p99_us", "wake latency p99", lambda m: m.wake_latency.stats()["p99_us"]),
     ("wake_latency_max_us", "wake latency max", lambda m: m.wake_latency.stats()["max_us"]),
     ("jitter_max_us", "period jitter max", lambda m: m.jitter.stats()["max_us"]),
+    ("exec_p99_us", "cycle exec time p99", lambda m: m.exec_time.stats()["p99_us"]),
     ("exec_max_us", "cycle exec time max", lambda m: m.exec_time.stats()["max_us"]),
     ("mutex_block_max_us", "longest mutex wait",
      lambda m: max((b.duration_us for b in m.mutex_blocks), default=0.0)),

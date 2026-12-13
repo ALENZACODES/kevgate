@@ -8,7 +8,9 @@ from kevgate.cli import main, run_check
 from kevgate.parser import parse_text
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUDGET = os.path.join(ROOT, "budgets", "rtbench.toml")
+BUDGET = os.path.join(ROOT, "budgets", "synthetic.toml")
+REAL_BUDGET = os.path.join(ROOT, "budgets", "rtbench.toml")
+TRACES = os.path.join(ROOT, "traces")
 FIX = os.path.join(ROOT, "fixtures")
 
 # Lines copied from the QNX SDP 8.0 SAT guide example output
@@ -60,6 +62,35 @@ class ParserTests(unittest.TestCase):
     def test_needs_header(self):
         with self.assertRaises(ValueError):
             parse_text("t:0x1 CPU:00 THREAD :THRUNNING pid:1 tid:1\n")
+
+
+class RealTraceTests(unittest.TestCase):
+    """Traces captured from QNX SDP 8.0 (VirtualBox VM, one CPU) with tracelogger and traceprinter."""
+
+    def setUp(self):
+        self.budget = load_budget(REAL_BUDGET)
+
+    def check(self, name):
+        return run_check(os.path.join(TRACES, f"{name}.txt"), self.budget)[2]
+
+    def test_clean_passes(self):
+        d = self.check("clean")
+        self.assertTrue(d["pass"], d["verdicts"])
+        self.assertFalse(d["synthetic_trace"])
+        self.assertEqual(d["qnx_release"], "8.0.0")
+        self.assertEqual(d["cycles_seen"], 2000)
+
+    def test_hog_fails_on_wake_latency(self):
+        d = self.check("hog")
+        failed = {v["check"] for v in d["verdicts"] if not v["pass"]}
+        self.assertEqual(failed, {"wake_latency_p99_us"})
+
+    def test_inversion_names_thread_4(self):
+        d = self.check("inversion")
+        self.assertFalse(d["pass"])
+        self.assertGreater(len(d["inversion_candidates"]), 10)
+        for inv in d["inversion_candidates"]:
+            self.assertTrue(inv["ran_meanwhile"][0]["thread"].endswith("/4 rtbench"))
 
 
 class CheckTests(unittest.TestCase):

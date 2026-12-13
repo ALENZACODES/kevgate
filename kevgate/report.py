@@ -87,6 +87,9 @@ def junit(d: dict, suite: str = "kevgate") -> str:
 def _bar_svg(values: list, limit: float | None, width: int = 640, height: int = 120) -> str:
     if not values:
         return "<p>No samples.</p>"
+    if len(values) > 400:  # keep the page light: one bar per bucket, showing the bucket maximum
+        size = -(-len(values) // 400)
+        values = [max(values[i:i + size]) for i in range(0, len(values), size)]
     top = max(max(values), limit or 0) * 1.1 or 1.0
     n = len(values)
     step = width / n

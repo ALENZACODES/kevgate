@@ -1,0 +1,18 @@
+# Budget used only by the synthetic fixture tests (tests/test_kevgate.py).
+[target]
+process = "rtbench"
+tid = 2              # the periodic control thread
+lock_holder_tid = 3  # the low priority logger that shares the mutex
+
+[events]
+cycle_start = 100    # USREVENT id emitted at the top of each cycle, d0 = cycle number
+cycle_end = 101      # USREVENT id emitted when the cycle work is done
+
+[budget]
+period_us = 1000
+wake_latency_p99_us = 60
+wake_latency_max_us = 150
+jitter_max_us = 150
+exec_max_us = 400
+mutex_block_max_us = 200
+missed_cycles_max = 0
