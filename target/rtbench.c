@@ -14,7 +14,7 @@
  *   none       clean run, mutex uses PTHREAD_PRIO_INHERIT
  *   hog        a thread one level above the control thread burns CPU in bursts
  *   inversion  the mutex uses PTHREAD_PRIO_NONE and a middle priority thread
- *              burns CPU as soon as the logger holds the lock, so the control thread waits behind it (classic
+ *              burns CPU as soon as the logger takes the lock, so the control thread waits behind it (classic
  *              unbounded priority inversion)
  *
  * User events: 100 = cycle start, 101 = cycle end, 102 = logger took the
@@ -30,6 +30,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
+#include <semaphore.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,7 +54,7 @@ static int cycles = 2000, prio = 40;
 static enum fault fault = F_NONE;
 static pthread_mutex_t lock;
 static volatile int running = 1;
-static volatile int lock_held;
+static sem_t go;
 static long max_late_us, sum_late_us;
 
 static int64_t now_ns(void)
@@ -135,10 +136,10 @@ static void *logger(void *arg)
     pin_cpu0();
     for (int n = 0; running; n++) {
         pthread_mutex_lock(&lock);
-        lock_held = 1;
         MARK(EV_LOCK, n, 0);
+        if (fault == F_INVERSION)
+            sem_post(&go); /* wakes the middle priority thread, which preempts us while we hold the lock */
         spin_us(hold_us);
-        lock_held = 0;
         pthread_mutex_unlock(&lock);
         usleep(3000);
     }
@@ -157,16 +158,20 @@ static void *interferer(void *arg)
         }
         return NULL;
     }
-    /* inversion: wait until the logger holds the lock, then burn 2 ms at a
-     * priority between logger and control. The logger cannot finish and the
-     * control thread, which needs the same lock, waits behind this thread. */
+    /* inversion: woken by the logger the moment it takes the lock. Runs at a
+     * priority between logger and control and burns 2 ms, so the logger cannot
+     * finish and the control thread, which needs the same lock, waits behind
+     * a thread of lower priority than itself. */
     while (running) {
-        if (lock_held) {
-            spin_us(2000);
-            usleep(1000);
-        } else {
-            usleep(100);
+        struct timespec dl;
+        clock_gettime(CLOCK_REALTIME, &dl);
+        dl.tv_nsec += 50 * 1000000L;
+        if (dl.tv_nsec >= 1000000000L) {
+            dl.tv_nsec -= 1000000000L;
+            dl.tv_sec++;
         }
+        if (sem_timedwait(&go, &dl) == 0)
+            spin_us(2000);
     }
     return NULL;
 }
@@ -201,14 +206,7 @@ int main(int argc, char **argv)
     if (period_us <= 0 || cycles <= 0 || prio < 12)
         usage(argv[0]);
 
-#ifdef __QNX__
-    /* Default QNX clock tick is 1 ms, which quantises a 1 kHz loop. Ask for
-     * 100 us (needs root or the PROCMGR_AID_CLOCKPERIOD ability). */
-    struct _clockperiod cp = { 100000, 0 }, old_cp;
-    int tick_set = ClockPeriod(CLOCK_REALTIME, &cp, &old_cp, 0) == 0;
-    if (!tick_set)
-        fprintf(stderr, "rtbench: could not set a 100 us clock tick (%s), results will be coarse\n", strerror(errno));
-#endif
+    sem_init(&go, 0, 0);
     pthread_mutexattr_t ma;
     pthread_mutexattr_init(&ma);
     pthread_mutexattr_setprotocol(&ma, fault == F_INVERSION ? PTHREAD_PRIO_NONE : PTHREAD_PRIO_INHERIT);
@@ -227,10 +225,6 @@ int main(int argc, char **argv)
     pthread_join(tl, NULL);
     if (fault != F_NONE)
         pthread_join(ti, NULL);
-#ifdef __QNX__
-    if (tick_set)
-        ClockPeriod(CLOCK_REALTIME, &old_cp, NULL, 0);
-#endif
     printf("rtbench: fault=%s cycles=%d period=%ld us self-measured lateness avg=%ld us max=%ld us\n",
            fault == F_NONE ? "none" : fault == F_HOG ? "hog" : "inversion", cycles, period_us,
            sum_late_us / cycles, max_late_us);

@@ -3,9 +3,6 @@
 # Captures a 4 second kernel trace while rtbench runs. traceprinter is a host
 # tool in QNX SDP 8.0, so convert the .kev on the host:
 #   traceprinter -f clean.kev > clean.txt
-#   ./capture.sh none       -> clean.kev / clean.txt
-#   ./capture.sh hog        -> hog.kev / hog.txt
-#   ./capture.sh inversion  -> inversion.kev / inversion.txt
 set -e
 FAULT=${1:-none}
 NAME=${FAULT}
