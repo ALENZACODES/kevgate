@@ -369,7 +369,7 @@ th{{color:{NAVY}}} .pass{{color:{NAVY};font-weight:700}} .fail{{color:{RED};font
 
 def html_invalid(d: dict, title: str) -> str:
     items = "".join(f"<li>{html.escape(p)}</li>" for p in d["invalid"])
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="author" content="John Khan">'
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="author" content="John K">'
             f'<title>{html.escape(title)}</title><style>{_CSS}</style></head><body><h1>kevgate timing report</h1>'
             f'<p><span class="verdict" style="background:{RED}">{html.escape(d.get("result") if d.get("result") in ("INVALID", "CONFIG ERROR") else "INVALID")}</span></p><ul>{items}</ul></body></html>\n')
 
@@ -433,7 +433,7 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
     wake_lim = lim.get("wake_latency_max_us", lim.get("wake_latency_p99_us", lim.get("wake_latency_p95_us")))
     wake_lbl = "max" if "wake_latency_max_us" in lim else ("p99" if "wake_latency_p99_us" in lim else "p95")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="author" content="John Khan"><title>{html.escape(title)}</title>
+<meta name="author" content="John K"><title>{html.escape(title)}</title>
 <style>{_CSS}</style></head><body>
 <h1>kevgate timing report</h1>
 <p class="meta">{html.escape(d['target'])} | QNX {html.escape(d['qnx_release'] or '?')} {html.escape(d['machine'])} |
