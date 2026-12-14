@@ -1,0 +1,31 @@
+target 33288217/2 rtbench  QNX 8.0.0 x86pc  42206 events over 4000.3 ms  wide events, priorities
+    known
+  wake_latency          n=1519  p50=    41.9 us  p99=   517.8 us  max=  1305.1 us
+  start_lateness        n=2000  p50=   604.0 us  p99=  1759.1 us  max=  2994.0 us
+  period_jitter         n=1999  p50=   405.8 us  p99=  1619.4 us  max=  2948.4 us
+  cycle_elapsed         n=2000  p50=   110.6 us  p99=   220.6 us  max=  1956.0 us
+  response_time         n=2000  p50=   717.6 us  p99=  1914.2 us  max=  3104.6 us
+  mutex_blocked         n=2     p50=     2.1 us  p99=     2.2 us  max=     2.2 us
+  post_unlock_dispatch  n=2     p50=     0.9 us  p99=     1.1 us  max=     1.1 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 347, mutex waits 2
+  cycles started without sleeping 483 of 1999 (the target entered no blocked state between the
+      previous cycle start and this one, from the thread states)
+  mutex 0x0000004b84dee060, unlock call issued by 33288217/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 2 of 2 blocks; a lower
+      priority thread other than the holder ran in 0 of 2 blocks
+  platform note: 347 cycles started at least one period late; in 339 of them the scheduled
+      thread at the intended release time was 1/1 procnto-smp-instr (idle_cpu_0) at priority 0.
+      Late starts are reported, and only limited when the budget sets late_cycles_max or
+      deadline_misses_max
+
+  [FAIL] wake_latency_p95_us      measured     452.6  limit     250.0
+  [PASS] elapsed_p99_us           measured     220.6  limit     350.0
+  [PASS] mutex_block_max_us       measured       2.2  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [PASS] priority_inversion_max_us measured       0.0  limit      50.0
+  [PASS] unboosted_blocks_max     measured       0.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+
+RESULT: FAIL

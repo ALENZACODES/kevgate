@@ -162,6 +162,31 @@ These runs were captured with `budgets/deadline.toml` and every one failed that 
 | recovery-20261214T043010Z-12856d | recovery | sleep | FAIL | PASS | PASS | 51.4 | 136.9 | - |
 | recovery-20261214T043021Z-5eed0b | recovery | sleep | FAIL | FAIL | FAIL | 118.7 | 163.0 | mutex_block_max_us |
 
+## New validation captures after the p95 change (20 attempts)
+
+| Run | Mode | Timer | Recorded at capture | Rechecked, p99 budget | Rechecked, current budget | Wake p95 (us) | Wake p99 (us) | Failed checks, current budget |
+|---|---|---|---|---|---|---|---|---|
+| clean-20261214T054050Z-ceccd5 | clean | sleep | PASS (p95 budget) | PASS | PASS | 46.8 | 126.5 | - |
+| clean-20261214T054056Z-3e1d31 | clean | sleep | PASS (p95 budget) | PASS | PASS | 47.7 | 129.1 | - |
+| clean-20261214T054102Z-4f1658 | clean | sleep | PASS (p95 budget) | PASS | PASS | 47.5 | 119.8 | - |
+| clean-20261214T054108Z-dac470 | clean | sleep | PASS (p95 budget) | PASS | PASS | 48.7 | 129.0 | - |
+| clean-20261214T054114Z-a0e375 | clean | sleep | PASS (p95 budget) | FAIL | PASS | 53.1 | 480.4 | - |
+| hog-20261214T054120Z-dbe75e | hog | sleep | FAIL (p95 budget) | FAIL | FAIL | 452.6 | 517.8 | wake_latency_p95_us |
+| hog-20261214T054126Z-1f5145 | hog | sleep | FAIL (p95 budget) | FAIL | FAIL | 450.8 | 496.6 | wake_latency_p95_us |
+| hog-20261214T054132Z-eeacf6 | hog | sleep | FAIL (p95 budget) | FAIL | FAIL | 453.5 | 535.7 | wake_latency_p95_us |
+| hog-20261214T054139Z-4bdfb0 | hog | sleep | FAIL (p95 budget) | FAIL | FAIL | 453.3 | 513.8 | wake_latency_p95_us |
+| hog-20261214T054145Z-0052a8 | hog | sleep | FAIL (p95 budget) | FAIL | FAIL | 451.6 | 506.8 | wake_latency_p95_us |
+| inversion-20261214T054151Z-e11a86 | inversion | sleep | FAIL (p95 budget) | FAIL | FAIL | 118.0 | 134.6 | elapsed_p99_us, mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| inversion-20261214T054157Z-b7ca7d | inversion | sleep | FAIL (p95 budget) | FAIL | FAIL | 52.4 | 144.0 | elapsed_p99_us, mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| inversion-20261214T054203Z-032959 | inversion | sleep | FAIL (p95 budget) | FAIL | FAIL | 49.7 | 113.9 | elapsed_p99_us, mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| inversion-20261214T054209Z-6869cd | inversion | sleep | FAIL (p95 budget) | FAIL | FAIL | 52.6 | 282.4 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| inversion-20261214T054215Z-1f68b3 | inversion | sleep | FAIL (p95 budget) | FAIL | FAIL | 50.0 | 146.8 | elapsed_p99_us, mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| recovery-20261214T054222Z-e0db85 | recovery | sleep | PASS (p95 budget) | PASS | PASS | 49.4 | 131.0 | - |
+| recovery-20261214T054228Z-3ced1f | recovery | sleep | PASS (p95 budget) | FAIL | PASS | 52.1 | 350.9 | - |
+| recovery-20261214T054234Z-d0620f | recovery | sleep | PASS (p95 budget) | PASS | PASS | 53.1 | 159.7 | - |
+| recovery-20261214T054240Z-842e1f | recovery | sleep | PASS (p95 budget) | PASS | PASS | 51.6 | 141.0 | - |
+| recovery-20261214T054246Z-bc870f | recovery | sleep | PASS (p95 budget) | PASS | PASS | 50.3 | 128.1 | - |
+
 ## Totals: captures giving the expected result
 
 | Set | Budget | clean | hog | inversion | recovery | Total |
@@ -174,5 +199,7 @@ These runs were captured with `budgets/deadline.toml` and every one failed that 
 | Timer experiment, sleep mode | current | 3 of 3 | - | 3 of 3 | 3 of 3 | 9 of 9 |
 | Timer experiment, periodic timer | p99 (old) | 3 of 3 | - | 0 of 3 | 0 of 3 | 3 of 9 |
 | Timer experiment, periodic timer | current | 3 of 3 | - | 0 of 3 | 0 of 3 | 3 of 9 |
+| New validation captures (p95 budget) | p99 (old) | 4 of 5 | 5 of 5 | 5 of 5 | 4 of 5 | 18 of 20 |
+| New validation captures (p95 budget) | current | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 20 of 20 |
 
 Capture-step errors with no trace: 21.

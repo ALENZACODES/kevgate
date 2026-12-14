@@ -1,0 +1,53 @@
+{
+  "run_id": "20261214T054151Z-e11a86",
+  "target": "kevgate",
+  "fault": "inversion",
+  "burn_us": 2000,
+  "timer": "sleep",
+  "budget": "C:\\Users\\user\\kevgate-qnx\\r6\\budgets\\rtbench.toml",
+  "budget_sha256": "41e864c73058376ef600daba7581b09e008e4d78be033c7e04ac34fcb437b0b8",
+  "remote_dir": "/tmp/kevgate-20261214T054151Z-e11a86",
+  "remote_out": "/dev/shmem",
+  "remote_kev": "/dev/shmem/kevgate-inversion-20261214T054151Z-e11a86.kev",
+  "steps": [
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\qcc.EXE' -Vgcc_ntox86_64 -O2 -Wall -Wextra -o 'runs/validation-p95\\inversion-20261214T054151Z-e11a86\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r6\\target\\rtbench.c'",
+    "+ ssh kevgate 'test -d /tmp && test -d /dev/shmem && test -w /dev/shmem && command -v tracelogger >/dev/null && echo preflight-ok'",
+    "+ ssh kevgate 'mkdir -p /tmp/kevgate-20261214T054151Z-e11a86'",
+    "+ scp 'runs/validation-p95\\inversion-20261214T054151Z-e11a86\\rtbench' kevgate:/tmp/kevgate-20261214T054151Z-e11a86/rtbench",
+    "+ scp 'C:\\Users\\user\\kevgate-qnx\\r6\\target\\capture.sh' kevgate:/tmp/kevgate-20261214T054151Z-e11a86/capture.sh",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T054151Z-e11a86 && chmod +x rtbench capture.sh'",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T054151Z-e11a86 && sh ./capture.sh inversion kevgate-inversion-20261214T054151Z-e11a86 2000 /dev/shmem sleep'",
+    "+ scp kevgate:/dev/shmem/kevgate-inversion-20261214T054151Z-e11a86.kev 'runs/validation-p95\\inversion-20261214T054151Z-e11a86\\inversion.kev'",
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\traceprinter.EXE' -f 'runs/validation-p95\\inversion-20261214T054151Z-e11a86\\inversion.kev' -o 'runs/validation-p95\\inversion-20261214T054151Z-e11a86\\inversion.txt'"
+  ],
+  "ssh_options": [],
+  "git_commit": "aabb62ff8ec9cc248c1126a76a52e77c019a4a4c",
+  "git_dirty": false,
+  "git_modified_tracked": [],
+  "analysis_sha256": {
+    "__init__.py": "7617cac9d59675c7ec200f4ecd644d712904cf0823bba7f52c111d3b5dd9d21e",
+    "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "budget.py": "045189acef8e0025b4ea3fdd355c4d26ea452f750cc8b003f3955da0c151f56a",
+    "cli.py": "526ae4d349660304cd1c4ea1a2e017a14327d6ff379ac239c94fcf1c604621f2",
+    "metrics.py": "2850388e88af0690d0a3a5fabcea1d1ed50abb985ec91d664c04efd97aa70e2b",
+    "parser.py": "809b04e2c99c9ba502ac4c28a7b57587328fb5b4bbb58dd9ce43826bbb23a7f5",
+    "report.py": "00d9f5a99e62ec03f681315646b775d359a463f138603c102e9149cb8c603a5d",
+    "runner.py": "127d39543d61d1840482eb2d02942d6b352f74f47c25c5b015727bcf51baf418"
+  },
+  "capture_script_sha256": "e50515d2935ed4006ad30d13ad160883d7f5b7e06ab560c4dd294fc1962fb047",
+  "rtbench_sha256": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf",
+  "rtbench_source_sha256": "66f08a5f84d336457cd104eac94eef5ad503d342d7aa939650ec60769d463e8d",
+  "result": "FAIL",
+  "cleanup": "removed",
+  "exit_code": 1,
+  "files": {
+    "inversion.html": "169b2e95b6e562a5756a89f82efbe0de39e5f0100b7bb841ea9bd119d45a3d07",
+    "inversion.json": "73147011c7439b04b385f73f602dd8f667bce2ba081cecc9f855d63286d113ab",
+    "inversion.kev": "5f93583b43e8179fd622115c59577337cecf7d71b7326ba7da3f14f67a0aa39c",
+    "inversion.txt": "59392f938c249d25a4e4f449020fcb49e305fb6e692f8175ad14eb6345d72a90",
+    "inversion.txt.out": "d75d1039d5e04785e643b9affd03b02f4fa5a0acead4b49a4bd9384d129b8a0f",
+    "inversion.xml": "9efdbe02b6e8ab8125c9f1bc1feef5edd6a5f0ba243dbb4b41b6ffec1397eded",
+    "rtbench": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf"
+  },
+  "hash_note": "hashes are of the files as written. If a .kev or .txt is later stored gzipped, decompress it first (gzip -dk) and then compare."
+}

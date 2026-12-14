@@ -48,7 +48,7 @@ Every capture, in one place, is in `traces/RESULTS.md`. The short version:
 - Before these, 21 attempts failed at the capture step because of a bug in `capture.sh` on a Windows checkout. They produced no trace and are kept.
 - Three minutes later, the timer experiment took nine more sleep-mode captures with the same command, commit and budget. Two of the three clean runs and one of the three recovery runs FAILED the frozen p99 budget, on `wake_latency_p99_us` only (268.1, 269.8 and 305.2 us against 250). So across all sleep-mode captures after the freeze, the p99 budget gave the expected result in 6 of 8 clean and 7 of 8 recovery captures, not 5 of 5.
 - The regression budget now checks `wake_latency_p95_us = 250` instead of p99. This change was made after seeing those three failures, using data that includes them, so it is a fit to the data seen so far. The old p99 results stay visible in `traces/RESULTS.md`, which rechecks every capture under both budgets.
-NEWVAL
+- New validation set after the p95 change: committed and pushed at `aabb62f`, run from a clean tree on the Windows host with `kevgate run`, five per mode, burn 2,000 us, all 20 attempts kept (`traces/validation-p95/VALIDATION-P95.md`). Clean passed 5 of 5, hog failed 5 of 5, inversion failed 5 of 5 and recovery passed 5 of 5. Checked again with the old p99 budget, one of these clean runs (wake p99 480.4 us) and one recovery run (350.9 us) would have failed.
 
 A periodic timer mode (`rtbench -T timer`) was tried on the VM. It spaced clean cycles more evenly, but the loop drifted behind its grid and the inversion and recovery captures were incomplete, so it is not the default (`traces/timer-experiment/TIMER.md`).
 

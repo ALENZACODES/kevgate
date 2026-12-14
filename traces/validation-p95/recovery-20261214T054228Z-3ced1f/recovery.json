@@ -1,0 +1,159 @@
+{
+  "target": "36982809/2 rtbench",
+  "synthetic_trace": false,
+  "trace_file": "/dev/shmem/kevgate-recovery-20261214T054228Z-3ced1f.kev",
+  "qnx_release": "8.0.0",
+  "machine": "x86pc",
+  "cycles_per_sec": 3185732514,
+  "events": 36271,
+  "cpus": [
+    0
+  ],
+  "cpu_count": 1,
+  "unparsed_lines": 0,
+  "wide_events_with_priorities": true,
+  "buffer_sequence_gaps": 0,
+  "span_us": 4000949.0,
+  "cycles_seen": 2000,
+  "completed_cycles": 2000,
+  "cycle_gaps": 0,
+  "late_cycles": 958,
+  "late_starts_by_scheduled_thread_at_intended_release": {
+    "36982809/4 rtbench at priority 25": 470,
+    "1/1 procnto-smp-instr (idle_cpu_0) at priority 0": 397,
+    "1/3 procnto-smp-instr (clock_cpu_0) at priority 254": 61,
+    "36982809/2 rtbench at priority 40": 18,
+    "36982809/3 rtbench at priority 10": 4,
+    "90123/2 devb-eide (eide_driver_thread) at priority 21": 4,
+    "188432/14 io-sock (clock) at priority 21": 2,
+    "327701/10 io-usb-otg (usbdi_resmgr) at priority 21": 1,
+    "90123/3 devb-eide at priority 254": 1
+  },
+  "response_time": {
+    "count": 2000,
+    "min_us": 113.29,
+    "p50_us": 1089.42,
+    "p95_us": 2482.8,
+    "p99_us": 2778.68,
+    "max_us": 3289.76
+  },
+  "cycles_finished_after_period": 1156,
+  "priority_inversions": 0,
+  "longest_priority_inversion_us": 0.0,
+  "foreign_markers": 0,
+  "edge_notes": [],
+  "wake_latency": {
+    "count": 848,
+    "min_us": 0.45,
+    "p50_us": 42.03,
+    "p95_us": 52.1,
+    "p99_us": 350.91,
+    "max_us": 734.74
+  },
+  "start_lateness": {
+    "count": 2000,
+    "min_us": 3.0,
+    "p50_us": 975.5,
+    "p95_us": 2367.05,
+    "p99_us": 2630.38,
+    "max_us": 3179.0
+  },
+  "period_jitter": {
+    "count": 1999,
+    "min_us": 39.18,
+    "p50_us": 888.37,
+    "p95_us": 1956.69,
+    "p99_us": 2435.33,
+    "max_us": 3156.42
+  },
+  "cycle_elapsed": {
+    "count": 2000,
+    "min_us": 110.27,
+    "p50_us": 110.49,
+    "p95_us": 135.59,
+    "p99_us": 223.34,
+    "max_us": 958.31
+  },
+  "mutex_blocked": {
+    "count": 27,
+    "min_us": 1.95,
+    "p50_us": 101.64,
+    "p95_us": 103.47,
+    "p99_us": 115.46,
+    "max_us": 119.64
+  },
+  "post_unlock_dispatch": {
+    "count": 27,
+    "min_us": 0.49,
+    "p50_us": 0.89,
+    "p95_us": 1.35,
+    "p99_us": 1.45,
+    "max_us": 1.47
+  },
+  "mutex_waits": 27,
+  "mutex_addresses": [
+    "0x00000026dc098060"
+  ],
+  "mutex_holders": [
+    "36982809/3 rtbench"
+  ],
+  "target_priority": 40,
+  "priority_inheritance": {
+    "blocks": 27,
+    "holder_ran_at_target_priority": 27,
+    "lower_priority_non_holder_ran": 0
+  },
+  "verdicts": [
+    {
+      "check": "wake_latency_p95_us",
+      "limit": 250.0,
+      "measured": 52.1,
+      "pass": true
+    },
+    {
+      "check": "elapsed_p99_us",
+      "limit": 350.0,
+      "measured": 223.34,
+      "pass": true
+    },
+    {
+      "check": "mutex_block_max_us",
+      "limit": 400.0,
+      "measured": 119.64,
+      "pass": true
+    },
+    {
+      "check": "cycle_gaps_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    },
+    {
+      "check": "priority_inversion_max_us",
+      "limit": 50.0,
+      "measured": 0.0,
+      "pass": true
+    },
+    {
+      "check": "unboosted_blocks_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    }
+  ],
+  "inversion_candidates": [],
+  "pass": true,
+  "inversion_mode": "priority",
+  "invalid": [],
+  "lateness_checked": true,
+  "inversion_policy": "priority inversion findings fail the run when the longest is over 50 us (priority_inversion_max_us)",
+  "inversion_limited": true,
+  "deadline_us": null,
+  "completion_misses": 0,
+  "max_overrun_us": 0.0,
+  "deadline_misses": 0,
+  "cycles_started_without_sleeping": 1128,
+  "cycles_with_known_lateness": 1999,
+  "result": "PASS",
+  "run_id": "20261214T054228Z-3ced1f"
+}

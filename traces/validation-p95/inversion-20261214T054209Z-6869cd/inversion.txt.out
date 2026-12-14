@@ -1,0 +1,47 @@
+target 35975193/2 rtbench  QNX 8.0.0 x86pc  36121 events over 4000.7 ms  wide events, priorities
+    known
+  wake_latency          n=823   p50=    42.1 us  p99=   282.4 us  max=   600.4 us
+  start_lateness        n=2000  p50=  1042.5 us  p99=  2724.3 us  max=  4997.0 us
+  period_jitter         n=1999  p50=   888.5 us  p99=  2459.6 us  max=  4823.6 us
+  cycle_elapsed         n=2000  p50=   110.5 us  p99=   224.9 us  max=  1284.3 us
+  response_time         n=2000  p50=  1153.6 us  p99=  2888.9 us  max=  5107.8 us
+  mutex_blocked         n=32    p50=   105.7 us  p99=   752.3 us  max=   789.4 us
+  post_unlock_dispatch  n=32    p50=     0.7 us  p99=     2.0 us  max=     2.2 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 1087, mutex waits 32
+  cycles started without sleeping 1148 of 1999 (the target entered no blocked state between the
+      previous cycle start and this one, from the thread states)
+  mutex 0x0000001d6f259060, unlock call issued by 35975193/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 0 of 32 blocks; a lower
+      priority thread other than the holder ran in 27 of 32 blocks
+  platform note: 1087 cycles started at least one period late; in 482 of them the scheduled
+      thread at the intended release time was 1/1 procnto-smp-instr (idle_cpu_0) at priority 0.
+      Late starts are reported, and only limited when the budget sets late_cycles_max or
+      deadline_misses_max
+
+  [PASS] wake_latency_p95_us      measured      52.6  limit     250.0
+  [PASS] elapsed_p99_us           measured     224.9  limit     350.0
+  [FAIL] mutex_block_max_us       measured     789.4  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [FAIL] priority_inversion_max_us measured     686.1  limit      50.0
+  [FAIL] unboosted_blocks_max     measured      32.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+  [FAIL] priority inversion at 1397.99 ms (trace line 24244): blocked 789 us on mutex
+      0x0000001d6f259060 whose unlock call came from 35975193/3 rtbench while 35975193/4 rtbench
+      ran 686 us at priority 25, inversion time 686 us
+  [FAIL] priority inversion at 1871.91 ms (trace line 43230): blocked 670 us on mutex
+      0x0000001d6f259060 whose unlock call came from 35975193/3 rtbench while 35975193/4 rtbench
+      ran 569 us at priority 25, inversion time 569 us
+  [FAIL] priority inversion at 1944.18 ms (trace line 45590): blocked 523 us on mutex
+      0x0000001d6f259060 whose unlock call came from 35975193/3 rtbench while 35975193/4 rtbench
+      ran 417 us at priority 25, inversion time 417 us
+  [FAIL] priority inversion at 1078.63 ms (trace line 14431): blocked 290 us on mutex
+      0x0000001d6f259060 whose unlock call came from 35975193/3 rtbench while 35975193/4 rtbench
+      ran 183 us at priority 25, inversion time 183 us
+  [FAIL] priority inversion at 1779.50 ms (trace line 40009): blocked 267 us on mutex
+      0x0000001d6f259060 whose unlock call came from 35975193/3 rtbench while 35975193/4 rtbench
+      ran 165 us at priority 25, inversion time 165 us
+  ... and 22 more
+
+RESULT: FAIL

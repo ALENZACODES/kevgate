@@ -1,0 +1,48 @@
+target 34967577/2 rtbench  QNX 8.0.0 x86pc  42926 events over 4000.6 ms  wide events, priorities
+    known
+  wake_latency          n=1548  p50=    41.6 us  p99=   134.6 us  max=   290.7 us
+  start_lateness        n=2000  p50=   283.5 us  p99=  2210.0 us  max=  4222.0 us
+  period_jitter         n=1999  p50=   361.1 us  p99=  1753.3 us  max=  3763.9 us
+  cycle_elapsed         n=2000  p50=   110.6 us  p99=   684.2 us  max=  4760.8 us
+  response_time         n=2000  p50=   395.6 us  p99=  2331.7 us  max=  5216.8 us
+  mutex_blocked         n=59    p50=   149.5 us  p99=  3465.2 us  max=  4489.4 us
+  post_unlock_dispatch  n=59    p50=     0.8 us  p99=    66.0 us  max=   150.8 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 418, mutex waits 59
+  cycles started without sleeping 556 of 1999 (the target entered no blocked state between the
+      previous cycle start and this one, from the thread states)
+  mutex 0x0000002b9f2ed060, unlock call issued by 34967577/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 0 of 59 blocks; a lower
+      priority thread other than the holder ran in 58 of 59 blocks
+  platform note: 418 cycles started at least one period late; in 408 of them the scheduled
+      thread at the intended release time was 34967577/4 rtbench at priority 25. Late starts are
+      reported, and only limited when the budget sets late_cycles_max or deadline_misses_max
+
+  [PASS] wake_latency_p95_us      measured     118.0  limit     250.0
+  [FAIL] elapsed_p99_us           measured     684.2  limit     350.0
+  [FAIL] mutex_block_max_us       measured    4489.4  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [FAIL] priority_inversion_max_us measured    4125.4  limit      50.0
+  [FAIL] unboosted_blocks_max     measured      59.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+  [FAIL] priority inversion at 1166.86 ms (trace line 17734): blocked 4489 us on mutex
+      0x0000002b9f2ed060 whose unlock call came from 34967577/3 rtbench while 90123/2 devb-eide
+      (eide_driver_thread) ran 2678 us at priority 21, 34967577/4 rtbench ran 1447 us at
+      priority 25, inversion time 4125 us
+  [FAIL] priority inversion at 1179.72 ms (trace line 18832): blocked 2724 us on mutex
+      0x0000002b9f2ed060 whose unlock call came from 34967577/3 rtbench while 34967577/4 rtbench
+      ran 2014 us at priority 25, 90123/2 devb-eide (eide_driver_thread) ran 584 us at priority
+      21, 90123/12 devb-eide (fsys_resmgr) ran 12 us at priority 21, inversion time 2610 us
+  [FAIL] priority inversion at 1309.79 ms (trace line 23575): blocked 992 us on mutex
+      0x0000002b9f2ed060 whose unlock call came from 34967577/3 rtbench while 34967577/4 rtbench
+      ran 890 us at priority 25, inversion time 890 us
+  [FAIL] priority inversion at 1989.93 ms (trace line 50962): blocked 994 us on mutex
+      0x0000002b9f2ed060 whose unlock call came from 34967577/3 rtbench while 34967577/4 rtbench
+      ran 888 us at priority 25, inversion time 888 us
+  [FAIL] priority inversion at 2062.04 ms (trace line 53454): blocked 886 us on mutex
+      0x0000002b9f2ed060 whose unlock call came from 34967577/3 rtbench while 34967577/4 rtbench
+      ran 782 us at priority 25, inversion time 782 us
+  ... and 53 more
+
+RESULT: FAIL

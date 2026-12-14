@@ -1,0 +1,30 @@
+target 37318681/2 rtbench  QNX 8.0.0 x86pc  41505 events over 4000.8 ms  wide events, priorities
+    known
+  wake_latency          n=1330  p50=    41.4 us  p99=   159.7 us  max=  1268.1 us
+  start_lateness        n=2000  p50=   639.0 us  p99=  2450.0 us  max=  3424.0 us
+  period_jitter         n=1999  p50=   714.5 us  p99=  1814.4 us  max=  3298.8 us
+  cycle_elapsed         n=2000  p50=   110.6 us  p99=   219.4 us  max=  1082.2 us
+  response_time         n=2000  p50=   753.8 us  p99=  2584.7 us  max=  3534.6 us
+  mutex_blocked         n=44    p50=   101.8 us  p99=   263.3 us  max=   383.6 us
+  post_unlock_dispatch  n=44    p50=     0.8 us  p99=     1.5 us  max=     1.6 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 642, mutex waits 44
+  cycles started without sleeping 634 of 1999 (the target entered no blocked state between the
+      previous cycle start and this one, from the thread states)
+  mutex 0x0000004792aac060, unlock call issued by 37318681/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 44 of 44 blocks; a lower
+      priority thread other than the holder ran in 0 of 44 blocks
+  platform note: 642 cycles started at least one period late; in 607 of them the scheduled
+      thread at the intended release time was 37318681/4 rtbench at priority 25. Late starts are
+      reported, and only limited when the budget sets late_cycles_max or deadline_misses_max
+
+  [PASS] wake_latency_p95_us      measured      53.1  limit     250.0
+  [PASS] elapsed_p99_us           measured     219.4  limit     350.0
+  [PASS] mutex_block_max_us       measured     383.6  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [PASS] priority_inversion_max_us measured       0.0  limit      50.0
+  [PASS] unboosted_blocks_max     measured       0.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+
+RESULT: PASS

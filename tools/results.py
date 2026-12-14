@@ -63,6 +63,8 @@ def runs(folder):
         js = sorted(glob.glob(os.path.join(d, "*.json")))
         js = [j for j in js if not j.endswith("manifest.json")]
         recorded = m.get("result", "?")
+        if folder.endswith("validation-p95"):
+            recorded = recorded + " (p95 budget)"
         if recorded.startswith("ERROR"):
             recorded = "ERROR (no trace)"
         out.append({"run": os.path.basename(d.rstrip("/")), "mode": mode, "recorded": recorded,
