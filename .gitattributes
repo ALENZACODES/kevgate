@@ -3,3 +3,5 @@
 *.png binary
 *.kev binary
 *.gz binary
+runs/** -text
+traces/** -text
