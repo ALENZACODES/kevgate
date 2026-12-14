@@ -33,7 +33,7 @@ jobs:
       - name: Invalid input must exit 2
         run: |
           sed 's/^tid = 2 /tid = 9/' budgets/rtbench.toml > b9.toml
-          python -m kevgate check traces/hog.txt --budget b9.toml; rc=$?
+          python -m kevgate check traces/hog.txt --budget b9.toml || rc=$?
           test $rc -eq 2
       - name: Real QNX 8.0 traces, seeded inversion must fail
         run: |
