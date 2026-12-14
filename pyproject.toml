@@ -2,7 +2,7 @@
 name = "kevgate"
 version = "0.1.0"
 description = "Turn QNX kernel event traces into pass or fail timing tests"
-authors = [{ name = "John Khan" }]
+authors = [{ name = "John K" }]
 license = { text = "MIT" }
 requires-python = ">=3.12"
 
