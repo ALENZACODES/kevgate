@@ -1,0 +1,116 @@
+{
+  "target": "5062681/2 rtbench",
+  "synthetic_trace": false,
+  "trace_file": "/dev/shmem/r3_hog_8.kev",
+  "qnx_release": "8.0.0",
+  "machine": "x86pc",
+  "cycles_per_sec": 3185732514,
+  "events": 43976,
+  "cpus": [
+    0
+  ],
+  "cpu_count": 1,
+  "unparsed_lines": 0,
+  "wide_events_with_priorities": true,
+  "buffer_sequence_gaps": 0,
+  "span_us": 4000935.0,
+  "cycles_seen": 2000,
+  "completed_cycles": 2000,
+  "cycle_gaps": 0,
+  "late_cycles": 477,
+  "late_starts_by_thread_on_cpu_at_deadline": {
+    "1/1 procnto-smp-instr (idle_cpu_0) at priority 0": 458,
+    "5062681/3 rtbench at priority 10": 17,
+    "188432/18 io-sock (pf) at priority 21": 1,
+    "5062681/4 rtbench at priority 41": 1
+  },
+  "foreign_markers": 0,
+  "edge_notes": [],
+  "wake_latency": {
+    "count": 1431,
+    "min_us": 0.33,
+    "p50_us": 14.11,
+    "p99_us": 445.15,
+    "max_us": 500.7
+  },
+  "start_lateness": {
+    "count": 2000,
+    "min_us": 1.0,
+    "p50_us": 709.0,
+    "p99_us": 1710.14,
+    "max_us": 2858.0
+  },
+  "period_jitter": {
+    "count": 1999,
+    "min_us": 0.04,
+    "p50_us": 470.63,
+    "p99_us": 1433.75,
+    "max_us": 2076.42
+  },
+  "cycle_elapsed": {
+    "count": 2000,
+    "min_us": 110.25,
+    "p50_us": 110.39,
+    "p99_us": 118.5,
+    "max_us": 683.86
+  },
+  "mutex_blocked": {
+    "count": 1,
+    "min_us": 0.88,
+    "p50_us": 0.88,
+    "p99_us": 0.88,
+    "max_us": 0.88
+  },
+  "post_unlock_dispatch": {
+    "count": 1,
+    "min_us": 0.47,
+    "p50_us": 0.47,
+    "p99_us": 0.47,
+    "max_us": 0.47
+  },
+  "mutex_waits": 1,
+  "mutex_addresses": [
+    "0x0000002940295058"
+  ],
+  "mutex_holders": [
+    "5062681/3 rtbench"
+  ],
+  "target_priority": 40,
+  "priority_inheritance": {
+    "blocks": 1,
+    "holder_ran_at_target_priority": 1,
+    "lower_priority_non_holder_ran": 0
+  },
+  "verdicts": [
+    {
+      "check": "wake_latency_p99_us",
+      "limit": 250.0,
+      "measured": 445.15,
+      "pass": false
+    },
+    {
+      "check": "elapsed_p99_us",
+      "limit": 350.0,
+      "measured": 118.5,
+      "pass": true
+    },
+    {
+      "check": "mutex_block_max_us",
+      "limit": 400.0,
+      "measured": 0.88,
+      "pass": true
+    },
+    {
+      "check": "cycle_gaps_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    }
+  ],
+  "inversion_candidates": [],
+  "pass": false,
+  "inversion_mode": "priority",
+  "invalid": [],
+  "lateness_checked": true,
+  "result": "FAIL"
+}

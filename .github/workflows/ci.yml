@@ -14,30 +14,39 @@ jobs:
         run: cc -O2 -Wall -Wextra -pthread -o rtbench-host target/rtbench.c && ./rtbench-host -n 200
       - name: Gate example, clean trace must pass
         run: python -m kevgate check fixtures/synthetic-clean.txt --budget budgets/synthetic.toml --junit kevgate-clean.xml
-      - name: Gate example, seeded inversion must fail
+      - name: Gate example, seeded inversion must fail with exit 1
         run: |
-          if python -m kevgate check fixtures/synthetic-inversion.txt --budget budgets/synthetic.toml > out.txt; then
-            echo "expected a failure"; exit 1
-          fi
-          tail -3 out.txt
+          rc=0; python -m kevgate check fixtures/synthetic-inversion.txt --budget budgets/synthetic.toml > out.txt || rc=$?
+          cat out.txt
+          test $rc -eq 1
+          grep -q "priority inversion candidate" out.txt
       - name: Real QNX 8.0 traces, clean must pass
         run: python -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
-      - name: Real QNX 8.0 traces, wide events, recovery run must pass
-        run: python -m kevgate check traces/wide-recovery.txt --budget budgets/rtbench.toml
-      - name: Real QNX 8.0 traces, wide events, inversion must fail
+      - name: Real QNX 8.0 traces, wide events, recovery run must pass with inheritance evidence
         run: |
-          if python -m kevgate check traces/wide-inversion.txt --budget budgets/rtbench.toml > out3.txt; then
-            echo "expected a failure"; exit 1
-          fi
-          tail -3 out3.txt
+          python -m kevgate check traces/wide-recovery.txt --budget budgets/rtbench.toml | tee rec.txt
+          grep -q "holder ran at the target priority 40 in 46 of 46 blocks" rec.txt
+      - name: Real QNX 8.0 traces, hog must fail with exit 1 on wake latency
+        run: |
+          rc=0; python -m kevgate check traces/hog.txt --budget budgets/rtbench.toml > hog.txt || rc=$?
+          test $rc -eq 1
+          grep -q "\[FAIL\] wake_latency_p99_us" hog.txt
+      - name: Real QNX 8.0 traces, wide events, inversion must fail with exit 1 on the mutex block
+        run: |
+          rc=0; python -m kevgate check traces/wide-inversion.txt --budget budgets/rtbench.toml > out3.txt || rc=$?
+          tail -6 out3.txt
+          test $rc -eq 1
+          grep -q "\[FAIL\] mutex_block_max_us" out3.txt
+      - name: Real QNX 8.0 traces, seeded inversion must fail with exit 1
+        run: |
+          rc=0; python -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml > out2.txt || rc=$?
+          tail -3 out2.txt
+          test $rc -eq 1
+          grep -q "\[FAIL\] mutex_block_max_us" out2.txt
       - name: Invalid input must exit 2
         run: |
           sed 's/^tid = 2 /tid = 9/' budgets/rtbench.toml > b9.toml
-          python -m kevgate check traces/hog.txt --budget b9.toml || rc=$?
+          rc=0; python -m kevgate check traces/hog.txt --budget b9.toml || rc=$?
           test $rc -eq 2
-      - name: Real QNX 8.0 traces, seeded inversion must fail
-        run: |
-          if python -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml > out2.txt; then
-            echo "expected a failure"; exit 1
-          fi
-          tail -3 out2.txt
+      - name: Matrix summary matches the committed file
+        run: python tools/matrix.py traces/matrix budgets/rtbench.toml | diff - traces/MATRIX.md

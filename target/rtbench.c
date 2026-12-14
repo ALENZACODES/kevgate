@@ -45,7 +45,14 @@
 #ifdef __QNX__
 #include <sys/neutrino.h>
 #include <sys/trace.h>
-#define MARK(id, a, b) TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, (id), (int)(a), (int)(b))
+#define MARK(id, a, b) mark_event((id), (int)(a), (int)(b))
+static void mark_event(int id, int a, int b)
+{
+    if (TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, id, a, b) == -1) {
+        fprintf(stderr, "rtbench: TraceEvent failed: %s\n", strerror(errno));
+        exit(1);
+    }
+}
 #else
 #define MARK(id, a, b) ((void)0)
 #endif
@@ -53,7 +60,15 @@
 enum { EV_START = 100, EV_END = 101, EV_LOCK = 102 };
 enum fault { F_NONE, F_HOG, F_INVERSION, F_RECOVERY };
 
-static long period_us = 1000, work_us = 100, hold_us = 100;
+static void check_rc(int rc, const char *what)
+{
+    if (rc != 0) {
+        fprintf(stderr, "rtbench: %s failed: %s\n", what, strerror(rc));
+        exit(1);
+    }
+}
+
+static long period_us = 1000, work_us = 100, hold_us = 100, burn_us = 2000;
 static int cycles = 2000, prio = 40;
 static enum fault fault = F_NONE;
 static pthread_mutex_t lock;
@@ -84,7 +99,8 @@ static void pin_cpu0(void)
     cpu_set_t set;
     CPU_ZERO(&set);
     CPU_SET(0, &set);
-    sched_setaffinity(0, sizeof set, &set);
+    if (sched_setaffinity(0, sizeof set, &set) != 0)
+        fprintf(stderr, "rtbench: warning: could not pin to CPU 0: %s\n", strerror(errno));
 #endif
 }
 
@@ -92,10 +108,10 @@ static int start_thread(pthread_t *t, int p, void *(*fn)(void *))
 {
     pthread_attr_t a;
     struct sched_param sp = { .sched_priority = p };
-    pthread_attr_init(&a);
-    pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED);
-    pthread_attr_setschedpolicy(&a, SCHED_FIFO);
-    pthread_attr_setschedparam(&a, &sp);
+    check_rc(pthread_attr_init(&a), "pthread_attr_init");
+    check_rc(pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED), "pthread_attr_setinheritsched");
+    check_rc(pthread_attr_setschedpolicy(&a, SCHED_FIFO), "pthread_attr_setschedpolicy");
+    check_rc(pthread_attr_setschedparam(&a, &sp), "pthread_attr_setschedparam");
     int rc = pthread_create(t, &a, fn, NULL);
     pthread_attr_destroy(&a);
     if (rc != 0) {
@@ -139,7 +155,11 @@ static void *control(void *arg)
             next.tv_nsec -= 1000000000L;
             next.tv_sec++;
         }
-        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+        int sr = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+        if (sr != 0 && sr != EINTR) {
+            fprintf(stderr, "rtbench: clock_nanosleep failed: %s\n", strerror(sr));
+            exit(1);
+        }
         int64_t due = (int64_t)next.tv_sec * 1000000000LL + next.tv_nsec;
         long late = (long)((now_ns() - due) / 1000);
         if (late > max_late_us)
@@ -147,9 +167,9 @@ static void *control(void *arg)
         sum_late_us += late;
         MARK(EV_START, i, late);
         spin_us(work_us);
-        pthread_mutex_lock(&lock);
+        check_rc(pthread_mutex_lock(&lock), "pthread_mutex_lock");
         spin_us(10);
-        pthread_mutex_unlock(&lock);
+        check_rc(pthread_mutex_unlock(&lock), "pthread_mutex_unlock");
         MARK(EV_END, i, 0);
     }
     atomic_store(&running, 0);
@@ -161,12 +181,12 @@ static void *logger(void *arg)
     (void)arg;
     pin_cpu0();
     for (int n = 0; atomic_load(&running); n++) {
-        pthread_mutex_lock(&lock);
+        check_rc(pthread_mutex_lock(&lock), "pthread_mutex_lock");
         MARK(EV_LOCK, n, 0);
         if (fault == F_INVERSION || fault == F_RECOVERY)
             sem_post(&go); /* wakes the middle priority thread, which preempts us while we hold the lock */
         spin_us(hold_us);
-        pthread_mutex_unlock(&lock);
+        check_rc(pthread_mutex_unlock(&lock), "pthread_mutex_unlock");
         usleep(3000);
     }
     return NULL;
@@ -197,7 +217,7 @@ static void *interferer(void *arg)
             dl.tv_sec++;
         }
         if (sem_timedwait(&go, &dl) == 0)
-            spin_us(2000);
+            spin_us(burn_us);
     }
     return NULL;
 }
@@ -205,7 +225,7 @@ static void *interferer(void *arg)
 static void usage(const char *me)
 {
     fprintf(stderr,
-            "usage: %s [-p period_us] [-n cycles] [-w work_us] [-H hold_us] [-P prio] [-f none|hog|inversion|recovery]\n",
+            "usage: %s [-p period_us] [-n cycles] [-w work_us] [-H hold_us] [-P prio] [-B burn_us] [-f none|hog|inversion|recovery]\n",
             me);
     exit(2);
 }
@@ -225,13 +245,14 @@ static long parse_num(const char *s, const char *what)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "p:n:w:H:P:f:h")) != -1) {
+    while ((c = getopt(argc, argv, "p:n:w:H:P:B:f:h")) != -1) {
         switch (c) {
         case 'p': period_us = parse_num(optarg, "period"); break;
         case 'n': cycles = (int)parse_num(optarg, "cycles"); break;
         case 'w': work_us = parse_num(optarg, "work"); break;
         case 'H': hold_us = parse_num(optarg, "hold"); break;
         case 'P': prio = (int)parse_num(optarg, "priority"); break;
+        case 'B': burn_us = parse_num(optarg, "burn"); break;
         case 'f':
             if (!strcmp(optarg, "none")) fault = F_NONE;
             else if (!strcmp(optarg, "hog")) fault = F_HOG;
@@ -246,7 +267,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "rtbench: unexpected argument '%s'\n", argv[optind]);
         return 2;
     }
-    if (period_us <= 0 || cycles <= 0 || work_us < 0 || hold_us < 0 || prio < 31 || prio > 200) {
+    if (period_us <= 0 || cycles <= 0 || work_us < 0 || hold_us < 0 || burn_us < 0 || prio < 31 || prio > 200) {
         fprintf(stderr, "rtbench: period and cycles must be positive, work and hold not negative, priority 31 to 200 (the logger runs 30 below it)\n");
         return 2;
     }

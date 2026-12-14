@@ -1,0 +1,23 @@
+# Optional strict deadline profile. Same target and limits as rtbench.toml, plus a deadline check:
+# a cycle whose start lateness is at least deadline_us counts as a deadline miss.
+[target]
+process = "rtbench"
+tid = 2              # the periodic control thread
+lock_holder_tid = 3  # the low priority logger that shares the mutex
+
+[events]
+cycle_start = 100    # USREVENT id emitted at the top of each cycle, d0 = cycle number
+cycle_end = 101      # USREVENT id emitted when the cycle work is done
+lateness_in_d1 = true # rtbench writes the start lateness in us into d1 of the cycle start marker
+
+[budget]
+period_us = 1000
+wake_latency_p99_us = 250
+elapsed_p99_us = 350
+mutex_block_max_us = 400
+# jitter_max_us is not used as a limit: the VM timer makes it noisy (see traces/CALIBRATION.md)
+cycle_gaps_max = 0
+expected_cycles = 2000  # rtbench runs 2,000 cycles; fewer complete cycles means an incomplete capture
+min_wake_samples = 500  # a trace with too few wakeups cannot support a p99
+deadline_us = 1000
+deadline_misses_max = 0

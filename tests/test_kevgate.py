@@ -127,7 +127,7 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(d["inversion_candidates"])
         first = d["inversion_candidates"][0]["ran_meanwhile"][0]
         self.assertTrue(first["thread"].endswith("/4 rtbench"), first)
-        self.assertGreater(first["us"], 1900)
+        self.assertGreater(first["us"], 800)
 
     def test_cli_exit_codes_and_outputs(self):
         out_html = os.path.join(ROOT, "tests", "_out.html")

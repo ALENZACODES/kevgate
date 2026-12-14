@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 from .parser import Trace
 
+IDLE = (1, 1)  # procnto idle thread on a one CPU system
+
 
 def percentile(values: list, pct: float) -> float:
     if not values:
@@ -15,6 +17,10 @@ def percentile(values: list, pct: float) -> float:
     lo = int(k)
     hi = min(lo + 1, len(data) - 1)
     return data[lo] + (data[hi] - data[lo]) * (k - lo)
+
+
+def signed32(v: int) -> int:
+    return v - (1 << 32) if v >= (1 << 31) else v
 
 
 @dataclass
@@ -39,40 +45,51 @@ class Wait:
     start_us: float            # from the first event in the trace
     block_cycles: int
     total_us: float            # THMUTEX until the target runs again
-    blocked_us: float | None   # THMUTEX until the holder unlocks (None if unlock not seen)
-    dispatch_us: float | None  # unlock until the target runs again
+    blocked_us: float | None   # THMUTEX until the target becomes READY again (None if not seen)
+    to_unlock_us: float | None # THMUTEX until the holder calls unlock
+    dispatch_us: float | None  # READY until the target runs again
     others: dict               # "pid/tid name" -> microseconds that thread ran while blocked
     others_prio: dict          # same keys -> lowest priority seen for that thread (wide traces)
     mutex_addr: str | None
-    holder: str | None         # thread that unlocked the mutex
+    holder: str | None         # thread that issued the matched unlock call
     holder_tid: int | None
-    released: bool             # False if the trace ends while the target is still blocked
+    holder_prios: set          # priorities the holder ran at while the target was blocked
+    resolved: bool             # mutex address known and matching unlock found
+    released: bool
     line_no: int
+    idle_us: float = 0.0       # time the idle thread ran while blocked
 
 
 @dataclass
 class Metrics:
     target: str
-    wake_latency: Series       # timer fired (THREADY) to running, when not blocked on a mutex
-    timer_to_run: Series       # same as wake_latency, kept as its own name
-    start_lateness: Series     # d1 of cycle start marker 100, written by rtbench
+    wake_latency: Series       # THREADY to THRUNNING, when not blocked on a mutex
+    start_lateness: Series     # d1 of cycle start marker 100, written by rtbench, read as signed
     jitter: Series
     elapsed: Series            # cycle elapsed time: marker 100 to marker 101
     mutex_blocked: Series
     post_unlock: Series
     mutex_waits: list
     cycles_seen: int
-    cycle_gaps: int            # gaps in cycle numbers of marker 100
-    late_cycles: int           # cycles whose start lateness is at least one period
-    unmatched_starts: int
-    unmatched_ends: int
-    foreign_markers: int       # markers 100/101 emitted while another thread was running
-    unfinished_waits: int
+    cycle_gaps: int
+    late_cycles: int
+    unmatched_starts: int      # interior starts without an end
+    unmatched_ends: int        # interior ends without a start
+    foreign_markers: int
+    unfinished_waits: int      # waits still open at the last event (trace edge, tolerated)
     trace_span_us: float
     priorities_known: bool
     target_priority: int | None
-    cycles: list = field(default_factory=list)   # per cycle records for the report timeline
-    segments: list = field(default_factory=list) # (start_us, end_us, pid, tid) running segments
+    cycles: list = field(default_factory=list)
+    segments: list = field(default_factory=list)   # (start_us, end_us, pid, tid, prio)
+    problems: list = field(default_factory=list)   # integrity problems found while measuring
+    missing_lateness: int = 0
+    completed_cycles: int = 0
+    late_by_thread: dict = field(default_factory=dict)  # thread on the CPU at the deadline -> count
+    intr_by_thread: dict = field(default_factory=dict)  # thread -> interrupt deliveries while running
+    run_cycles_by_thread: dict = field(default_factory=dict)
+    thread_labels: dict = field(default_factory=dict)
+    edge_notes: list = field(default_factory=list)
 
 
 def _thread_key(trace: Trace, pid: int, tid: int) -> str:
@@ -91,60 +108,88 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
     mblocked = Series("mutex_blocked")
     post = Series("post_unlock_dispatch")
     waits: list = []
+    problems: list = []
+    edges: list = []
 
     ready_at = None
-    running: dict = {}
     prio_of: dict = {}
     cur: tuple | None = None
+    cur_prio = None
     w: dict | None = None
     pending_lock_addr = None
-    starts: dict = {}
+    open_starts: dict = {}     # seq -> cycles
+    starts_order: list = []    # seqs in order of arrival, for edge handling
     last_start = None
     last_seq = None
     gaps = 0
     seen = 0
-    unmatched_ends = 0
     foreign = 0
     late_cycles = 0
+    missing_lateness = 0
+    completed = 0
     t0 = trace.events[0].cycles if trace.events else 0
     cycles_rec: list = []
     segments: list = []
     seg_start = None
     seg_who = None
+    seg_prio = None
+    ends_before_first_start = 0
+    first_start_seen = False
+    intr_by: dict = {}
+    run_by: dict = {}
+    labels: dict = {}
 
     def close_seg(now):
         if seg_who is not None and seg_start is not None and now > seg_start:
-            segments.append((trace.to_us(seg_start - t0), trace.to_us(now - t0), seg_who[0], seg_who[1]))
+            segments.append((trace.to_us(seg_start - t0), trace.to_us(now - t0), seg_who[0], seg_who[1], seg_prio))
+            run_by[seg_who] = run_by.get(seg_who, 0) + (now - seg_start)
 
     def credit(now: int) -> None:
-        if w is None or w["unlock"] is not None or cur is None or cur == (pid, tid):
+        # account the time the current thread has run inside the blocked interval
+        if w is None or w["ready"] is not None or cur is None or cur == (pid, tid):
             return
         begin = max(w["run_since"], w["block"])
         if now > begin:
             key = _thread_key(trace, cur[0], cur[1])
             w["others"][key] = w["others"].get(key, 0) + (now - begin)
-            p = prio_of.get(cur)
+            p = cur_prio
             if p is not None:
-                w["others_prio"][key] = min(w["others_prio"].get(key, p), p)
+                w["others_prio"].setdefault(key, set()).add(p)
+            if cur == IDLE:
+                w["idle"] += now - begin
+            if cur == w["holder_th"]:
+                pass
+
+    def note_holder_prio() -> None:
+        if w is not None and w["holder_th"] is not None and cur == w["holder_th"] and cur_prio is not None:
+            w["holder_prios"].add(cur_prio)
 
     def finish_wait(run_cycles: int) -> None:
         nonlocal w
         total = trace.to_us(run_cycles - w["block"])
-        blocked = trace.to_us(w["unlock"] - w["block"]) if w["unlock"] is not None else None
-        disp = trace.to_us(run_cycles - w["unlock"]) if w["unlock"] is not None else None
+        blocked = trace.to_us(w["ready"] - w["block"]) if w["ready"] is not None else None
+        disp = trace.to_us(run_cycles - w["ready"]) if w["ready"] is not None else None
+        tounlock = trace.to_us(w["unlock"] - w["block"]) if w["unlock"] is not None else None
+        resolved = w["unlock"] is not None and w["addr"] is not None and w["ready"] is not None
         if blocked is not None:
             mblocked.values_us.append(blocked)
         if disp is not None:
             post.values_us.append(disp)
         holder = w["holder"]
         waits.append(Wait(
-            trace.to_us(w["block"] - t0), w["block"], total, blocked, disp,
-            {k: trace.to_us(c) for k, c in w["others"].items()}, dict(w["others_prio"]),
+            trace.to_us(w["block"] - t0), w["block"], total, blocked, tounlock, disp,
+            {k: trace.to_us(c) for k, c in w["others"].items()},
+            {k: sorted(v) for k, v in w["others_prio"].items()},
             w["addr"], _thread_key(trace, *holder) if holder else None,
-            holder[1] if holder else None, w["unlock"] is not None, w["line"]))
+            holder[1] if holder else None, set(w["holder_prios"]), resolved, w["unlock"] is not None,
+            w["line"], trace.to_us(w["idle"])))
         w = None
 
     for ev in trace.events:
+        if ev.cls == "INTERRUPT":
+            if cur is not None:
+                intr_by[cur] = intr_by.get(cur, 0) + 1
+            continue
         if ev.cls == "THREAD":
             epid = ev.int_param("pid")
             etid = ev.int_param("tid")
@@ -158,11 +203,13 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                 if w is not None:
                     credit(ev.cycles)
                 close_seg(ev.cycles)
-                seg_start, seg_who = ev.cycles, (epid, etid)
+                seg_start, seg_who, seg_prio = ev.cycles, (epid, etid), p
                 cur = (epid, etid)
-                running[ev.cpu] = cur
-                if w is not None and w["unlock"] is None:
+                cur_prio = p
+                labels[cur] = _thread_key(trace, epid, etid)
+                if w is not None:
                     w["run_since"] = ev.cycles
+                    note_holder_prio()
                 if mine:
                     if w is not None:
                         finish_wait(ev.cycles)
@@ -171,11 +218,18 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                         wake.values_us.append(trace.to_us(ev.cycles - ready_at))
                         ready_at = None
             elif mine and ev.name == "THREADY":
-                if ready_at is None and w is None:
+                if w is not None:
+                    if w["ready"] is None:
+                        credit(ev.cycles)
+                        w["ready"] = ev.cycles
+                elif ready_at is None:
                     ready_at = ev.cycles
             elif mine and ev.name == "THMUTEX":
+                if w is not None:
+                    problems.append("target blocked on a mutex again before the previous wait ended")
                 w = {"block": ev.cycles, "addr": pending_lock_addr, "unlock": None, "holder": None,
-                     "others": {}, "others_prio": {}, "run_since": ev.cycles, "line": ev.line_no}
+                     "holder_th": None, "holder_prios": set(), "ready": None,
+                     "others": {}, "others_prio": {}, "run_since": ev.cycles, "line": ev.line_no, "idle": 0}
                 pending_lock_addr = None
                 ready_at = None
         elif ev.cls == "KER_CALL":
@@ -183,46 +237,115 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                 pending_lock_addr = ev.params.get("sync_p")
             elif ev.name.startswith("SYNC_MUTEX_UNLOCK") and w is not None and w["unlock"] is None:
                 addr = ev.params.get("sync_p")
-                if w["addr"] is None or addr == w["addr"]:
-                    credit(ev.cycles)
+                if w["addr"] is not None and addr == w["addr"]:
                     w["unlock"] = ev.cycles
                     w["holder"] = cur
+                    w["holder_th"] = cur
+                    if cur_prio is not None:
+                        w["holder_prios"].add(cur_prio)
         elif ev.cls == "USREVENT":
             uid = ev.int_param("id")
-            seq = ev.int_param("d0")
             if uid not in (cycle_start, cycle_end):
                 continue
             if cur != (pid, tid):
                 foreign += 1
                 continue
+            raw_seq = ev.params.get("d0")
+            seq = ev.int_param("d0")
+            if raw_seq is None or seq is None:
+                problems.append(f"cycle marker {uid} at trace line {ev.line_no} has no valid sequence number (d0)")
+                continue
             if uid == cycle_start:
                 seen += 1
-                d1 = ev.int_param("d1")
-                if d1 is not None:
-                    late.values_us.append(float(d1))
-                    if d1 >= period_us:
-                        late_cycles += 1
+                first_start_seen = True
+                if seq in open_starts:
+                    problems.append(f"duplicate cycle start marker for cycle {seq} at trace line {ev.line_no}")
+                if last_seq is not None:
+                    if seq <= last_seq:
+                        problems.append(f"cycle sequence number went from {last_seq} to {seq} at trace line {ev.line_no}")
+                    elif seq > last_seq + 1:
+                        gaps += seq - last_seq - 1
+                d1 = None
+                if "d1" in ev.params:
+                    raw = ev.int_param("d1")
+                    if raw is None:
+                        problems.append(f"cycle start marker at trace line {ev.line_no} has a malformed d1")
+                    else:
+                        d1 = signed32(raw)
+                        late.values_us.append(float(d1))
+                else:
+                    missing_lateness += 1
                 if last_start is not None:
                     delta = trace.to_us(ev.cycles - last_start)
-                    if last_seq is not None and seq is not None and seq > last_seq + 1:
-                        gaps += seq - last_seq - 1
+                    if last_seq is not None and seq > last_seq + 1:
                         delta = delta / (seq - last_seq)
                     jitter.values_us.append(abs(delta - period_us))
                 last_start = ev.cycles
                 last_seq = seq
-                if seq is not None:
-                    starts[seq] = ev.cycles
-                cycles_rec.append({"seq": seq, "start_us": trace.to_us(ev.cycles - t0),
+                open_starts[seq] = ev.cycles
+                starts_order.append(seq)
+                cycles_rec.append({"seq": seq, "start_cycles": ev.cycles, "start_us": trace.to_us(ev.cycles - t0),
                                    "late_us": d1, "line": ev.line_no})
-            elif uid == cycle_end:
-                if seq in starts:
-                    elapsed.values_us.append(trace.to_us(ev.cycles - starts.pop(seq)))
+                if d1 is not None and d1 >= period_us:
+                    late_cycles += 1
+            else:
+                if seq in open_starts:
+                    st = open_starts.pop(seq)
+                    if ev.cycles < st:
+                        problems.append(f"cycle {seq} ends before it starts")
+                    elapsed.values_us.append(trace.to_us(ev.cycles - st))
+                    completed += 1
+                elif not first_start_seen:
+                    ends_before_first_start += 1
                 else:
-                    unmatched_ends += 1
+                    problems.append(f"cycle end marker for cycle {seq} at trace line {ev.line_no} has no matching start")
     close_seg(trace.events[-1].cycles if trace.events else 0)
+    if ends_before_first_start:
+        edges.append(f"{ends_before_first_start} cycle end marker(s) before the first start ignored")
+    # starts left open: only a trailing start (after the last end) is a trace edge
+    unmatched_starts = 0
+    if open_starts:
+        trailing = starts_order[-1] if starts_order else None
+        if len(open_starts) == 1 and trailing in open_starts and completed + len(open_starts) == len(starts_order):
+            edges.append("the last cycle start has no end yet (trace edge), ignored")
+        else:
+            unmatched_starts = len(open_starts)
     unfinished = 1 if w is not None else 0
+    if unfinished:
+        edges.append("a mutex wait is still open at the last event (trace edge), ignored")
+
+    # which thread was on the CPU when each late cycle's deadline passed
+    late_by: dict = {}
+    if segments:
+        import bisect
+        starts_seg = [s[0] for s in segments]
+        for c in cycles_rec:
+            d1 = c["late_us"]
+            if d1 is None or d1 < period_us:
+                continue
+            deadline_us = trace.to_us(c["start_cycles"] - t0) - d1
+            i = bisect.bisect_right(starts_seg, deadline_us) - 1
+            if i < 0:
+                key = "unknown"
+            else:
+                s = segments[i]
+                key = labels.get((s[2], s[3]), f"{s[2]}/{s[3]}")
+                if s[4] is not None:
+                    key += f" at priority {s[4]}"
+            late_by[key] = late_by.get(key, 0) + 1
+
     span = trace.to_us(trace.events[-1].cycles - t0) if trace.events else 0.0
-    return Metrics(
-        _thread_key(trace, pid, tid), wake, wake, late, jitter, elapsed, mblocked, post, waits,
-        seen, gaps, late_cycles, len(starts), unmatched_ends, foreign, unfinished, span,
+    m = Metrics(
+        _thread_key(trace, pid, tid), wake, late, jitter, elapsed, mblocked, post, waits,
+        seen, gaps, late_cycles, unmatched_starts, 0, foreign, unfinished, span,
         trace.wide, prio_of.get((pid, tid)), cycles_rec, segments)
+    m.problems = problems
+    m.missing_lateness = missing_lateness
+    m.completed_cycles = completed
+    m.late_by_thread = late_by
+    m.intr_by_thread = {labels.get(k, f"{k[0]}/{k[1]}"): v for k, v in intr_by.items()}
+    m.run_cycles_by_thread = {labels.get(k, f"{k[0]}/{k[1]}"): trace.to_us(v) / 1000.0 for k, v in run_by.items()}
+    m.thread_labels = labels
+    m.edge_notes = edges
+    m.target_ids = (pid, tid)
+    return m

@@ -1,0 +1,111 @@
+{
+  "target": "5324825/2 rtbench",
+  "synthetic_trace": false,
+  "trace_file": "/dev/shmem/r3_hog_10.kev",
+  "qnx_release": "8.0.0",
+  "machine": "x86pc",
+  "cycles_per_sec": 3185732514,
+  "events": 45772,
+  "cpus": [
+    0
+  ],
+  "cpu_count": 1,
+  "unparsed_lines": 0,
+  "wide_events_with_priorities": true,
+  "buffer_sequence_gaps": 0,
+  "span_us": 4001884.0,
+  "cycles_seen": 2000,
+  "completed_cycles": 2000,
+  "cycle_gaps": 0,
+  "late_cycles": 156,
+  "late_starts_by_thread_on_cpu_at_deadline": {
+    "1/1 procnto-smp-instr (idle_cpu_0) at priority 0": 153,
+    "5324825/3 rtbench at priority 10": 2,
+    "5324825/2 rtbench at priority 40": 1
+  },
+  "foreign_markers": 0,
+  "edge_notes": [],
+  "wake_latency": {
+    "count": 1575,
+    "min_us": 0.32,
+    "p50_us": 14.16,
+    "p99_us": 444.74,
+    "max_us": 585.83
+  },
+  "start_lateness": {
+    "count": 2000,
+    "min_us": 2.0,
+    "p50_us": 537.0,
+    "p99_us": 1457.0,
+    "max_us": 2151.0
+  },
+  "period_jitter": {
+    "count": 1999,
+    "min_us": 0.02,
+    "p50_us": 383.2,
+    "p99_us": 1309.94,
+    "max_us": 1945.41
+  },
+  "cycle_elapsed": {
+    "count": 2000,
+    "min_us": 110.25,
+    "p50_us": 110.38,
+    "p99_us": 119.97,
+    "max_us": 675.63
+  },
+  "mutex_blocked": {
+    "count": 0,
+    "min_us": 0.0,
+    "p50_us": 0.0,
+    "p99_us": 0.0,
+    "max_us": 0.0
+  },
+  "post_unlock_dispatch": {
+    "count": 0,
+    "min_us": 0.0,
+    "p50_us": 0.0,
+    "p99_us": 0.0,
+    "max_us": 0.0
+  },
+  "mutex_waits": 0,
+  "mutex_addresses": [],
+  "mutex_holders": [],
+  "target_priority": 40,
+  "priority_inheritance": {
+    "blocks": 0,
+    "holder_ran_at_target_priority": 0,
+    "lower_priority_non_holder_ran": 0
+  },
+  "verdicts": [
+    {
+      "check": "wake_latency_p99_us",
+      "limit": 250.0,
+      "measured": 444.74,
+      "pass": false
+    },
+    {
+      "check": "elapsed_p99_us",
+      "limit": 350.0,
+      "measured": 119.97,
+      "pass": true
+    },
+    {
+      "check": "mutex_block_max_us",
+      "limit": 400.0,
+      "measured": 0.0,
+      "pass": true
+    },
+    {
+      "check": "cycle_gaps_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    }
+  ],
+  "inversion_candidates": [],
+  "pass": false,
+  "inversion_mode": "priority",
+  "invalid": [],
+  "lateness_checked": true,
+  "result": "FAIL"
+}

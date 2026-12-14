@@ -61,14 +61,26 @@ class FailClosedTests(unittest.TestCase):
         self.assertEqual(d["result"], "INVALID")
         self.assertEqual(d["cycles_seen"], 0)
 
-    def test_unfinished_mutex_wait(self):
+    def test_mutex_wait_open_at_trace_end_is_an_edge(self):
         lines = read("inversion.txt").splitlines()
         cut = None
         for i, line in enumerate(lines):
             if "THMUTEX" in line and "pid:1912856 tid:2" in line:
-                cut = i  # keep the last one, so the process has been created
-        self.assertIsNotNone(cut)
+                cut = i
         path = self.write("cut.txt", "\n".join(lines[:cut + 1]) + "\n")
+        loose = open(REAL_BUDGET).read().replace("expected_cycles = 2000", "").replace("min_wake_samples = 500", "")
+        d = run_check(path, load_budget(self.write("loose.toml", loose)))[2]
+        self.assertNotEqual(d["result"], "INVALID")
+        self.assertTrue(any("still open" in n for n in d["edge_notes"]))
+
+    def test_interior_mutex_wait_without_unlock_is_invalid(self):
+        lines = read("inversion.txt").splitlines()
+        idx = [i for i, l in enumerate(lines) if "THMUTEX" in l and "pid:1912856 tid:2" in l]
+        i = idx[5]
+        j = next(k for k in range(i, i + 20) if "SYNC_MUTEX_UNLOCK" in lines[k] and "KER_CALL" in lines[k])
+        del lines[j]
+        path = self.write("nounlock.txt", "\n".join(lines))
+        self.assertEqual(self.rc(path), 2)
         d = run_check(path, load_budget(REAL_BUDGET))[2]
         self.assertEqual(d["result"], "INVALID")
 
@@ -112,7 +124,7 @@ class FailClosedTests(unittest.TestCase):
         out = os.path.join(self.tmp.name, "o.xml")
         text = read("clean.txt").split("-- KERNEL EVENTS --")[0] + "-- KERNEL EVENTS -- \n"
         self.assertEqual(main(["check", self.write("h.txt", text), "--budget", REAL_BUDGET, "--junit", out]), 2)
-        self.assertFalse(os.path.exists(out))  # the target is missing, so the input is rejected first
+        self.assertIn('errors="1"', open(out).read())  # every invalid input path writes a JUnit error
         out2 = os.path.join(self.tmp.name, "o2.xml")
         text2 = read("hog.txt").replace("EVENT:100", "EVENT:300")
         self.assertEqual(main(["check", self.write("n.txt", text2), "--budget", REAL_BUDGET, "--junit", out2]), 2)

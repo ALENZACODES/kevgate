@@ -3,6 +3,7 @@
     kevgate check TRACE --budget BUDGET [--html F] [--junit F] [--json]
     kevgate diff BASELINE CANDIDATE --budget BUDGET
     kevgate threads TRACE
+    kevgate run --fault none|hog|inversion|recovery --budget BUDGET --out DIR [...]
 
 TRACE is traceprinter text output, or a .kev file when traceprinter from
 QNX SDP 8.0 is on PATH. Exit code 0 means every check passed, 1 means a
@@ -13,11 +14,12 @@ not be checked, so no verdict is given.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections import Counter
 
 from . import __version__, report
-from .budget import InvalidInput, evaluate, inversion_candidates, load_budget
+from .budget import InvalidInput, evaluate, inversion_findings, lateness_enabled, load_budget
 from .metrics import compute
 from .parser import load
 
@@ -29,7 +31,6 @@ def _pick_target(trace, budget) -> tuple[int, int]:
     else:
         name = tgt.get("process")
         pids = trace.pids_named(name) if name else []
-        # A pid that never ran a thread in this trace is not a live match.
         live = {ev.int_param("pid") for ev in trace.events if ev.cls == "THREAD"}
         pids = [p for p in pids if p in live] or pids
         if not pids:
@@ -43,8 +44,7 @@ def _pick_target(trace, budget) -> tuple[int, int]:
         want = tgt["thread"]
         tids = [t for (p, t), n in trace.thread_names.items() if p == pid and n == want]
         if not tids:
-            raise InvalidInput(f"no thread named {want!r} in process {pid} (thread names need "
-                               "PROCTHREAD_NAME events, which the committed fast mode traces do not have)")
+            raise InvalidInput(f"no thread named {want!r} in process {pid}")
         if len(tids) > 1:
             raise InvalidInput(f"thread name {want!r} is used by tids {tids}")
         return pid, tids[0]
@@ -56,12 +56,29 @@ def _pick_target(trace, budget) -> tuple[int, int]:
     return pid, tid
 
 
-def validate(trace, metrics, pid, tid) -> list:
-    problems = []
+def _ids(trace, budget):
+    try:
+        return _pick_target(trace, budget)
+    except InvalidInput:
+        return (0, 0)
+
+
+def validate(trace, metrics, budget) -> list:
+    problems = list(metrics.problems)
+    b = budget["budget"]
     if not trace.events:
         problems.append("trace has no events")
-    if len(trace.cpus) > 1:
-        problems.append(f"trace has {len(trace.cpus)} CPUs; kevgate is validated for one CPU only")
+    if trace.unparsed_lines:
+        problems.append(f"{trace.unparsed_lines} lines of the trace could not be parsed")
+    if trace.backsteps:
+        problems.append(f"{trace.backsteps} timestamps go backwards")
+    try:
+        declared = int(trace.header.get("TRACE_CPU_NUM", "1"))
+    except ValueError:
+        declared = 1
+    if len(trace.cpus) > 1 or declared > 1:
+        problems.append(f"trace has {max(len(trace.cpus), declared)} CPUs (header says {declared}, "
+                        f"{len(trace.cpus)} seen); kevgate is validated for one CPU only")
     gaps = trace.buffer_gaps()
     if gaps:
         problems.append(f"CONTROL BUFFER sequence gaps: {gaps[:3]}")
@@ -69,11 +86,23 @@ def validate(trace, metrics, pid, tid) -> list:
         problems.append("no cycle start markers (USREVENT for the target thread) found")
     if metrics.wake_latency.stats()["count"] == 0:
         problems.append("no wake latency samples for the target thread")
-    if metrics.unmatched_starts or metrics.unmatched_ends:
-        problems.append(f"unmatched cycle markers: {metrics.unmatched_starts} starts without an end, "
-                        f"{metrics.unmatched_ends} ends without a start")
-    if metrics.unfinished_waits:
-        problems.append("the trace ends while the target thread is still blocked on a mutex")
+    need = b.get("expected_cycles")
+    if need is not None and metrics.completed_cycles != int(need):
+        problems.append(f"{metrics.completed_cycles} complete cycles found, budget expects {int(need)}")
+    need = b.get("cycles_min")
+    if need is not None and metrics.completed_cycles < int(need):
+        problems.append(f"{metrics.completed_cycles} complete cycles found, budget needs at least {int(need)}")
+    need = b.get("min_wake_samples")
+    if need is not None and metrics.wake_latency.stats()["count"] < int(need):
+        problems.append(f"{metrics.wake_latency.stats()['count']} wake latency samples, budget needs at least {int(need)}")
+    if lateness_enabled(budget) and metrics.missing_lateness:
+        problems.append(f"{metrics.missing_lateness} cycle start markers have no d1 lateness value")
+    if metrics.unmatched_starts:
+        problems.append(f"{metrics.unmatched_starts} cycle start markers inside the trace have no end marker")
+    unresolved = [w for w in metrics.mutex_waits if not w.resolved]
+    if unresolved:
+        problems.append(f"{len(unresolved)} mutex waits could not be matched to a mutex address and unlock "
+                        f"(first at trace line {unresolved[0].line_no})")
     return problems
 
 
@@ -83,12 +112,16 @@ def run_check(trace_path, budget):
     ev = budget.get("events", {})
     metrics = compute(trace, pid, tid, float(budget["budget"]["period_us"]),
                       int(ev.get("cycle_start", 100)), int(ev.get("cycle_end", 101)))
-    problems = validate(trace, metrics, pid, tid)
+    dl = budget["budget"].get("deadline_us")
+    metrics.deadline_misses = sum(1 for c in metrics.cycles if c["late_us"] is not None and dl is not None
+                                  and c["late_us"] >= dl)
+    problems = validate(trace, metrics, budget)
     verdicts = evaluate(metrics, budget)
-    inv, mode = inversion_candidates(metrics, budget, budget["target"].get("lock_holder_tid"))
+    inv, mode = inversion_findings(metrics, budget)
     d = report.as_dict(metrics, verdicts, inv, trace)
     d["inversion_mode"] = mode
     d["invalid"] = problems
+    d["lateness_checked"] = lateness_enabled(budget)
     if problems:
         d["pass"] = False
         d["result"] = "INVALID"
@@ -101,9 +134,20 @@ def _exit(d) -> int:
     return 2 if d["invalid"] else (0 if d["pass"] else 1)
 
 
+def invalid_dict(msg: str) -> dict:
+    return {"result": "INVALID", "pass": False, "invalid": [str(msg)]}
+
+
 def cmd_check(a) -> int:
-    budget = load_budget(a.budget)
-    trace, metrics, d = run_check(a.trace, budget)
+    try:
+        budget = load_budget(a.budget)
+        trace, metrics, d = run_check(a.trace, budget)
+    except (OSError, ValueError, InvalidInput) as exc:
+        return _invalid_outputs(a, f"{exc}")
+    except Exception as exc:  # traceprinter failure
+        if type(exc).__name__ != "CalledProcessError":
+            raise
+        return _invalid_outputs(a, f"traceprinter failed: {exc}")
     print(report.to_json(d) if a.json else report.text(d))
     if a.html:
         with open(a.html, "w", encoding="utf-8") as fh:
@@ -112,6 +156,20 @@ def cmd_check(a) -> int:
         with open(a.junit, "w", encoding="utf-8") as fh:
             fh.write(report.junit(d))
     return _exit(d)
+
+
+def _invalid_outputs(a, msg: str) -> int:
+    d = invalid_dict(msg)
+    if getattr(a, "json", False):
+        print(json.dumps(d, indent=2))
+    print(f"kevgate: INVALID INPUT: {msg}", file=sys.stderr)
+    if getattr(a, "junit", None):
+        with open(a.junit, "w", encoding="utf-8") as fh:
+            fh.write(report.junit(d))
+    if getattr(a, "html", None):
+        with open(a.html, "w", encoding="utf-8") as fh:
+            fh.write(report.html_invalid(d, f"kevgate: {a.trace}"))
+    return 2
 
 
 def cmd_diff(a) -> int:
@@ -123,7 +181,7 @@ def cmd_diff(a) -> int:
         delta = c["measured"] - b["measured"]
         flag = "" if c["pass"] else "  FAIL"
         print(f"{c['check']:<24} {b['measured']:>10.1f} {c['measured']:>10.1f} {delta:>+9.1f}  {c['limit']:.1f}{flag}")
-    print(f"{'inversion candidates':<24} {len(base['inversion_candidates']):>10} {len(cand['inversion_candidates']):>10}")
+    print(f"{'inversion findings':<24} {len(base['inversion_candidates']):>10} {len(cand['inversion_candidates']):>10}")
     if base["invalid"] or cand["invalid"]:
         print("RESULT: INVALID (" + "; ".join(base["invalid"] + cand["invalid"]) + ")")
         return 2
@@ -161,25 +219,15 @@ def main(argv=None) -> int:
     t.add_argument("trace")
     t.add_argument("--top", type=int, default=15)
     t.set_defaults(fn=cmd_threads)
+    from .runner import add_parser
+    add_parser(sub)
     a = p.parse_args(argv)
     try:
         return a.fn(a)
-    except (OSError, ValueError, InvalidInput, subprocess_error()) as exc:
+    except (OSError, ValueError, InvalidInput) as exc:
         print(f"kevgate: INVALID INPUT: {exc}", file=sys.stderr)
         return 2
 
 
-def subprocess_error():
-    import subprocess
-    return subprocess.CalledProcessError
-
-
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-def _ids(trace, budget):
-    try:
-        return _pick_target(trace, budget)
-    except InvalidInput:
-        return (0, 0)

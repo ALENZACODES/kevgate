@@ -2,7 +2,7 @@
 
 kevgate turns QNX OS 8.0 kernel event traces into timing tests that pass or fail.
 
-You capture a trace with `tracelogger` while your real-time code runs, convert it with `traceprinter`, and give kevgate a small budget file. kevgate measures wake latency, cycle start lateness, cycle elapsed time and mutex blocked time for one thread from the kernel's own THREADY, THRUNNING and THMUTEX events, the SYNC_MUTEX_LOCK and SYNC_MUTEX_UNLOCK calls, and your TraceEvent() user markers. It checks them against the budget and exits 0 (PASS), 1 (FAIL) or 2 (INVALID TRACE or budget). When a thread is blocked on a mutex longer than the budget and another thread ran during the wait, kevgate names that thread, the mutex address and the thread that released the mutex.
+You capture a trace with `tracelogger` while your real-time code runs, convert it with `traceprinter`, and give kevgate a small budget file. kevgate measures wake latency, cycle start lateness, cycle elapsed time and mutex blocked time for one thread from the kernel's own THREADY, THRUNNING and THMUTEX events, the SYNC_MUTEX_LOCK and SYNC_MUTEX_UNLOCK calls, and your TraceEvent() user markers. It checks them against the budget and exits 0 (PASS), 1 (FAIL) or 2 (INVALID TRACE or budget). When a thread is blocked on a mutex longer than the budget and another thread ran during the wait, kevgate names that thread, the mutex address and the thread that issued the matched unlock call.
 
 Demo video (2:32, recorded on QNX 8.0): https://youtu.be/d8J1faTXNvc
 
@@ -11,25 +11,36 @@ Demo video (2:32, recorded on QNX 8.0): https://youtu.be/d8J1faTXNvc
 | Part | State |
 |---|---|
 | Trace parser for traceprinter text | Done. Tested on real traceprinter 1.02 output from QNX 8.0 (`traces/`). |
-| Metrics, budget checks, inversion findings, diff mode, fail closed checks | Done. 24 unit tests pass on Linux with Python 3.12. |
-| Text, JSON, JUnit XML and HTML output | Done. The HTML report has a scheduling timeline, deadline misses, sample coverage and trace integrity. |
+| Metrics, budget checks, inversion findings, diff mode, fail closed checks | Done. 41 unit tests pass on Linux with Python 3.12. |
+| Text, JSON, JUnit XML and HTML output | Done. The HTML report has a scheduling timeline, late starts, sample coverage and trace integrity. |
 | `target/rtbench.c` workload with four modes | Built with `qcc -Vgcc_ntox86_64` from QNX SDP 8.0 and run on QNX 8.0 in a VirtualBox VM. |
 | Real traces from QNX 8.0 | Captured, in `traces/`. How the budget was set is in `traces/CALIBRATION.md`. |
 | `fixtures/synthetic-*.txt` | Made-up files in traceprinter format, used only by the unit tests. kevgate prints a note whenever it reads one. |
 
 Results on the real traces, as printed by `python3 tools/summarize.py budgets/rtbench.toml traces/*.txt`. Each trace is 2,000 cycles at 1 kHz on a one CPU QNX 8.0 VM. The first three traces were captured with fast events (no priorities). The `wide-` traces were captured with `tracelogger -w`, which records thread priorities.
 
-| Trace | Result | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late cycles | Mutex waits | Inversion findings | Start lateness p50 (us) |
+| Trace | Result | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late starts | Mutex waits | Inversion findings | Start lateness p50 (us) |
 |---|---|---|---|---|---|---|---|---|
-| `clean.txt` | PASS | 122.1 | 217.5 | 101.0 | 61 | 1 | 0 | 624 |
+| `clean.txt` | PASS | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
 | `hog.txt` | FAIL | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
-| `inversion.txt` | FAIL | 90.9 | 512.8 | 1049.2 | 475 | 48 | 20 | 408 |
+| `inversion.txt` | FAIL | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
 | `wide-clean.txt` | PASS | 103.1 | 162.4 | 0.0 | 870 | 0 | 0 | 944 |
 | `wide-hog.txt` | FAIL | 490.6 | 172.0 | 0.0 | 29 | 0 | 0 | 388 |
-| `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11381.9 | 821 | 34 | 3 | 945 |
-| `wide-recovery.txt` | PASS | 125.4 | 215.9 | 127.2 | 351 | 46 | 0 | 260 |
+| `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11383.2 | 821 | 34 | 3 | 945 |
+| `wide-recovery.txt` | PASS | 125.4 | 215.9 | 129.1 | 351 | 46 | 0 | 260 |
 
-The budget in `budgets/rtbench.toml` was fixed before the wide traces were captured, and the wide results are listed as they came out. `wide-recovery.txt` is the same setup as the inversion fault, with the interferer still running, but the mutex keeps PTHREAD_PRIO_INHERIT. Its longest mutex blocked time is 127 us and it passes. In `wide-recovery.txt` the logger thread (tid 3) shows priority 40 in 92 of its thread events, which is the control thread's priority, so the trace shows the inheritance boost.
+Priority inheritance evidence, from the wide traces: in `wide-inversion.txt` (mutex PTHREAD_PRIO_NONE) the holder ran at the target priority 40 in 0 of 34 blocks, and a lower priority thread other than the holder ran in 22 of 34 blocks. In `wide-recovery.txt` (same interferer, mutex PTHREAD_PRIO_INHERIT) the holder ran at priority 40 in 46 of 46 blocks, and a lower priority thread other than the holder ran in 0 of 46 blocks. The longest mutex blocked time in `wide-recovery.txt` is 129 us and it passes.
+
+Repeated runs with the budget unchanged (`traces/MATRIX.md`, JSON of every run in `traces/matrix/`):
+
+| Mode | Runs | PASS | FAIL | INVALID |
+|---|---|---|---|---|
+| clean | 10 | 10 | 0 | 0 |
+| hog | 10 | 0 | 10 | 0 |
+| inversion | 10 | 1 | 9 | 0 |
+| recovery | 10 | 10 | 0 | 0 |
+
+Clean passed 10 of 10, hog failed 10 of 10, recovery passed 10 of 10. Inversion failed 9 of 10: in `r3_inversion_3` the longest mutex block was 369 us, under the 400 us limit, so that run passed. The interferer burn length can be changed with `rtbench -B`.
 
 HTML reports are in `docs/`: `report-clean.html`, `report-hog.html`, `report-inversion.html`, `report-wide-inversion.html` and `report-wide-recovery.html`. Open them in any browser.
 
@@ -44,18 +55,20 @@ QNX 8.0 target (VirtualBox VM)                          Host (Linux, macOS, Wind
 What kevgate measures for the target thread (process name and thread ID from the budget file):
 
 - **Wake latency:** time from the kernel marking the thread READY to the thread RUNNING, for wakeups that are not mutex waits.
-- **Cycle start lateness:** rtbench writes how late each cycle started, in microseconds, into d1 of marker 100. kevgate reads it and counts cycles whose start lateness is at least one period (late cycles).
+- **Cycle start lateness:** rtbench writes how late each cycle started, in microseconds, into d1 of marker 100. kevgate reads it and counts cycles whose start lateness is at least one period (late starts).
 - **Period jitter:** gap between consecutive cycle start markers minus the nominal period.
 - **Cycle elapsed time:** cycle start (USREVENT 100) to cycle end (USREVENT 101) with the same cycle number in d0. This includes any time the thread spent blocked or preempted inside the cycle.
-- **Mutex blocked time:** from THMUTEX until the holder calls SYNC_MUTEX_UNLOCK on the same mutex. The time from the unlock until the target runs again is reported separately as post unlock dispatch delay.
+- **Mutex blocked time:** from THMUTEX until the target becomes READY again. The time from the unlock until the target runs again is reported separately as post unlock dispatch delay.
 - **Cycle number gaps:** gaps in the cycle numbers of marker 100.
-- **Priority inversion:** a mutex block over budget during which a thread other than the holder ran. With wide events, that thread must also have a lower priority than the target, and kevgate calls it a priority inversion. With fast events priorities are not recorded, so the result is a candidate.
+- **Priority inversion:** a mutex block over budget during which another thread ran. With wide events, kevgate provides priority-aware evidence of a possible priority inversion: a thread counts only if holder priority < its priority < target priority, using the priorities seen during the block, and the idle thread is never counted. A block more than ten times the mutex limit is labelled a candidate because its cause is not established. With fast events priorities are not recorded, so the result is a candidate. The logger issued the matched unlock call; ownership is inferred.
 
 Markers are counted only when the target thread is the one running on that CPU, so another thread's markers are ignored.
 
 ### Fail closed
 
-kevgate gives no verdict, prints INVALID and exits 2 when it cannot trust the input: a trace with no events, a target process that is missing or matched by more than one live process, a target thread that does not appear, no cycle start markers from the target, no wake latency samples, cycle start and end markers that do not pair up, a trace that ends while the target is blocked on a mutex, a gap in the CONTROL BUFFER sequence numbers, more than one CPU, and a budget with unknown keys or no limits. An invalid trace is an error, not a failure, in the JUnit XML.
+kevgate gives no verdict, prints INVALID and exits 2 when it cannot trust the input. It rejects the implemented categories of invalid input: a trace with no events, lines that could not be parsed, timestamps that go backwards, a target process that is missing or matched by more than one live process, a target thread that does not appear, no cycle start markers from the target, no wake latency samples, fewer complete cycles than `expected_cycles` or `cycles_min`, fewer wake samples than `min_wake_samples`, duplicate, missing, decreasing or malformed cycle sequence numbers, cycle start and end markers that do not pair up inside the trace, a mutex wait that cannot be matched to a mutex address and unlock call, a gap in the CONTROL BUFFER sequence numbers, more than one CPU (from the header or from the events), a missing d1 lateness value when lateness checks are on, and a budget with unknown keys, no limits, or limits that are zero, negative, infinite, NaN or boolean. An invalid trace is an error, not a failure, in the JUnit XML, and `--json` prints an INVALID object.
+
+Ordinary trace edges are tolerated: an end marker before the first start, a start after the last end, and a mutex wait still open at the last event are noted and ignored. A truncated capture is still caught by `expected_cycles`.
 
 Timestamps are CPU cycles. kevgate rebuilds a 64 bit count from the 32 bit low word that traceprinter prints (CONTROL TIME events and rollover) and converts with TRACE_CYCLES_PER_SEC from the header. A small backwards step in the low word is not treated as a rollover.
 
@@ -69,6 +82,7 @@ python3 -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
 python3 -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml --html report.html --junit kevgate.xml
 python3 -m kevgate diff traces/clean.txt traces/hog.txt --budget budgets/rtbench.toml
 python3 -m kevgate threads traces/inversion.txt
+python3 -m kevgate run --target root@192.168.56.101 --fault inversion --budget budgets/rtbench.toml --out runs
 ```
 
 If `traceprinter` from QNX SDP 8.0 is on your PATH (after sourcing `qnxsdp-env.sh`), you can pass the `.kev` file directly.
@@ -91,11 +105,11 @@ cd target && qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -o rtbench rtbench.c
 mkqnximage --type=vbox --arch=x86_64 --cpu=1 --hostname=kevgate --ip=192.168.56.101 --ssh-ident=%USERPROFILE%\.ssh\id_ed25519.pub --build --run
 scp rtbench capture.sh root@192.168.56.101:/tmp/
 ssh root@192.168.56.101 "cd /tmp && ./capture.sh none && ./capture.sh hog && ./capture.sh inversion && ./capture.sh recovery"
-scp root@192.168.56.101:/tmp/*.kev .
+scp root@192.168.56.101:/dev/shmem/*.kev .
 for %n in (clean hog inversion recovery) do traceprinter -f %n.kev > %n.txt
 ```
 
-`capture.sh` runs `tracelogger -w -s 4 -f /tmp/<name>.kev` on the target while rtbench does 2,000 cycles at 1 kHz. It does not run traceprinter. traceprinter is a host tool in the SDP, so the `.kev` is converted on the host. Then:
+`capture.sh FAULT [NAME]` runs `tracelogger -w -s 4` on the target while rtbench does 2,000 cycles at 1 kHz and writes the `.kev` to `/dev/shmem`. It does not run traceprinter. This VM image doesn't include traceprinter, so the `.kev` is converted on the host. Then:
 
 ```
 python3 -m kevgate check clean.txt --budget budgets/rtbench.toml
@@ -159,16 +173,21 @@ mutex_block_max_us = 400
 cycle_gaps_max = 0
 ```
 
-Other keys: `wake_latency_max_us`, `elapsed_max_us`, `jitter_max_us`, `start_lateness_p99_us`, `late_cycles_max`. The old names `exec_p99_us`, `exec_max_us` and `missed_cycles_max` still work. Any check you leave out is skipped. `thread = "name"` can select a thread by name instead of `tid`, but only if the trace has PROCTHREAD_NAME events for it, and rtbench does not set thread names. These limits were calibrated on five clean runs in a VM (see `traces/CALIBRATION.md`), where host stalls make maximum values unusable. On real hardware, tighten them. To use kevgate on your own code, add the two TraceEvent() markers to your loop and point `process` and `tid` at your thread.
+Other keys: `expected_cycles`, `cycles_min`, `min_wake_samples`, `deadline_us`, `deadline_misses_max`, `wake_latency_max_us`, `elapsed_max_us`, `jitter_max_us`, `start_lateness_p99_us`, `late_cycles_max`. The old names `exec_p99_us`, `exec_max_us` and `missed_cycles_max` still work. Any check you leave out is skipped. `thread = "name"` can select a thread by name instead of `tid`, but only if the trace has PROCTHREAD_NAME events for it, and rtbench does not set thread names. These limits were calibrated on five clean runs in a VM (see `traces/CALIBRATION.md`), where host stalls make maximum values unusable. On real hardware, tighten them. To use kevgate on your own code, add the two TraceEvent() markers to your loop and point `process` and `tid` at your thread.
 
 ## Limits
 
 - Fast mode traces do not carry thread priorities, so inversion results on them are candidates.
+- The repeated runs are from one VM on one host.
 - Only one CPU traces are validated. A trace with more than one CPU is reported as INVALID.
 - The parser has only seen traceprinter version 1.02 output from one kernel build.
 - The committed traces come from a VM, so absolute numbers say little about real hardware. What the repo shows is that the same budget separates the clean runs from the seeded faults in these captures.
 - The timing limits come from five clean runs, a small sample.
-- Start lateness depends on the timer that wakes the loop. On this VM many cycles start late even in clean runs (see `traces/CALIBRATION.md`), so late cycles are reported but not used as a limit.
+- Start lateness depends on the timer that wakes the loop. On this VM many cycles start late even in clean runs (see `traces/CALIBRATION.md`), so late starts are reported but not used as a limit.
+
+## Deadline profile
+
+`budgets/deadline.toml` is the same budget plus `deadline_us = 1000` and `deadline_misses_max = 0`. It is optional. The regression budget `budgets/rtbench.toml` is unchanged in its limits and does not limit late starts. On this VM many cycles start late even in clean runs, so the strict profile fails clean runs too.
 
 ## Licence
 

@@ -61,6 +61,7 @@ class Trace:
     cpus: set = field(default_factory=set)
     buffer_sequences: list = field(default_factory=list)
     has_priorities: bool = False
+    backsteps: int = 0
 
     @property
     def synthetic(self) -> bool:
@@ -109,6 +110,15 @@ def _split_rest(cls: str, rest: str) -> tuple[str, dict]:
     return name, params
 
 
+CONT_RE = re.compile(r'^\s*(?:[A-Za-z_][\w()>.\-]*\s*:|"\s*\()')
+
+
+def _is_continuation(raw: str, line: str) -> bool:
+    if raw[:1].isspace():
+        return True
+    return bool(CONT_RE.match(line)) and not line.startswith("t:")
+
+
 def parse_text(text: str) -> Trace:
     header: dict = {}
     events: list = []
@@ -117,6 +127,8 @@ def parse_text(text: str) -> Trace:
     cpus: set = set()
     seqs: list = []
     prio = False
+    backsteps = 0
+    prev_cycles = None
     msb = 0
     last_lsb = None
     unparsed = 0
@@ -158,15 +170,20 @@ def parse_text(text: str) -> Trace:
             last_lsb = lsb
             cpu = int(m.group("cpu"))
             cpus.add(cpu)
-            events.append(Event((msb << 32) | lsb, cpu, cls, name, params, no))
+            cyc = (msb << 32) | lsb
+            if prev_cycles is not None and cyc < prev_cycles:
+                backsteps += 1
+            prev_cycles = cyc
+            events.append(Event(cyc, cpu, cls, name, params, no))
             continue
         h = HEADER_RE.match(line)
         if h and not in_events:
             header[h.group("key")] = h.group("val")
             continue
-        if raw[:1].isspace() and events:
+        if events and in_events and _is_continuation(raw, line):
             # Continuation lines, for example the ppid/pid/name lines of
             # PROCESS :PROCCREATE_NAME, or pid/tid/name of PROCTHREAD_NAME.
+            # In wide traces some continuation lines start at column 0.
             for k, v in KV_RE.findall(line):
                 events[-1].params[k] = v.strip('"')
             continue
@@ -191,7 +208,9 @@ def parse_text(text: str) -> Trace:
         cps = 0
     if cps <= 0:
         raise ValueError("trace header has no TRACE_CYCLES_PER_SEC, is this traceprinter output?")
-    return Trace(header, events, cps, names, unparsed, tnames, cpus, seqs, prio)
+    tr = Trace(header, events, cps, names, unparsed, tnames, cpus, seqs, prio)
+    tr.backsteps = backsteps
+    return tr
 
 
 def load(path: str, traceprinter: str | None = None) -> Trace:
