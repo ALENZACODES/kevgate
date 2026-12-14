@@ -22,15 +22,21 @@ OUT=$OUTDIR/$NAME.kev
 TL=
 cleanup() {
     # stop tracelogger if the capture was interrupted before it finished
-    if [ -n "$TL" ] && kill -0 "$TL" 2>/dev/null; then
-        kill "$TL" 2>/dev/null || true
+    if [ -n "$TL" ]; then
+        if kill -0 "$TL" 2>/dev/null; then
+            kill "$TL" 2>/dev/null || true
+        fi
     fi
+    return 0
 }
 trap cleanup EXIT INT TERM
 tracelogger -w -s 4 -f "$OUT" &
 TL=$!
 sleep 1
-TARG=""; [ "$TIMER" = timer ] && TARG="-T timer"
+TARG=""
+if [ "$TIMER" = timer ]; then
+    TARG="-T timer"
+fi
 ./rtbench -p 1000 -n 2000 -f "$FAULT" -B "$BURN" $TARG
 wait $TL
 TL=
