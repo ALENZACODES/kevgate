@@ -67,6 +67,8 @@ def add_parser(sub) -> None:
     r.add_argument("--traceprinter", help="traceprinter executable (default: traceprinter on PATH)")
     r.add_argument("--timeout", type=int, default=120, help="seconds allowed for each step")
     r.add_argument("--ssh-opt", action="append", default=[], help="extra ssh option, repeatable")
+    r.add_argument("--timer", default="sleep", choices=["sleep", "timer"],
+                   help="how rtbench waits for each period: clock_nanosleep (sleep, default) or a periodic kernel timer")
     r.add_argument("--keep-remote", action="store_true", help="leave this run's files on the target")
     r.set_defaults(fn=cmd_run)
 
@@ -118,7 +120,7 @@ def cmd_run(a) -> int:
     rdir = f"{base}/kevgate-{run_id}"   # per-run directory, so concurrent runs do not share files
     remote_kev = f"{rout}/{remote_name}.kev"
     manifest = {"run_id": run_id, "target": a.target, "fault": a.fault, "burn_us": a.burn_us,
-                "budget": os.path.abspath(a.budget), "budget_sha256": _sha(a.budget),
+                "timer": a.timer, "budget": os.path.abspath(a.budget), "budget_sha256": _sha(a.budget),
                 "remote_dir": rdir, "remote_out": rout, "remote_kev": remote_kev, "steps": log,
                 "ssh_options": list(a.ssh_opt)}
     manifest.update(_git_info())
@@ -152,7 +154,7 @@ def cmd_run(a) -> int:
         _run(["ssh", *opts, a.target, f"cd {rdir} && chmod +x rtbench capture.sh"], a.timeout, log)
         # capture
         _run(["ssh", *opts, a.target,
-              f"cd {rdir} && sh ./capture.sh {a.fault} {remote_name} {int(a.burn_us)} {rout}"], a.timeout, log)
+              f"cd {rdir} && sh ./capture.sh {a.fault} {remote_name} {int(a.burn_us)} {rout} {a.timer}"], a.timeout, log)
         # fetch from the output directory, not the executable directory
         kev = os.path.join(out, f"{name}.kev")
         _run(["scp", *opts, f"{a.target}:{remote_kev}", kev], a.timeout, log)
