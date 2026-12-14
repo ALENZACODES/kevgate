@@ -97,7 +97,7 @@ def inheritance_line(d: dict) -> str | None:
     if not inh or not inh["blocks"]:
         return None
     unk = inh.get("holder_boost_unknown", 0)
-    return (f"  priority inheritance: the holder was boosted to the target priority in "
+    return (f"  priority inheritance: the holder was seen running at or above the target priority in "
             f"{inh['holder_ran_at_target_priority']} of {inh['blocks']} blocks"
             + (f" ({unk} blocks without enough priority evidence)" if unk else "")
             + f"; a lower priority thread other than "
@@ -136,7 +136,7 @@ def text(d: dict) -> str:
     for key in ("wake_latency", "start_lateness", "period_jitter", "cycle_elapsed", "response_time", "mutex_blocked", "post_unlock_dispatch"):
         s = d[key]
         lines.append(f"  {key:<21} n={s['count']:<5} p50={s['p50_us']:>8.1f} us  "
-                     f"p99={s['p99_us']:>8.1f} us  max={s['max_us']:>8.1f} us")
+                     f"p95={s['p95_us']:>8.1f} us  p99={s['p99_us']:>8.1f} us  max={s['max_us']:>8.1f} us")
     lines.append(f"  cycles seen {d['cycles_seen']}, complete cycles {d['completed_cycles']}, "
                  f"cycle number gaps {d['cycle_gaps']}, late starts (start lateness >= period) {d['late_cycles']}, "
                  f"mutex waits {d['mutex_waits']}")

@@ -11,7 +11,7 @@ th{color:#011F5B} .pass{color:#011F5B;font-weight:700} .fail{color:#990000;font-
 <h1>kevgate timing report</h1>
 <p class="meta">3837976/2 rtbench | QNX 8.0.0 x86pc |
 47575 events over 4001.9 ms | 2000 cycles</p>
-<p><span class="verdict" style="background:#011F5B">PASS</span> <span class="meta">late starts are not limited by this budget</span></p><p class="meta">priority inheritance: the holder was boosted to the target priority in 46 of 46 blocks; a lower priority thread other than the holder ran in 0 of 46 blocks</p>
+<p><span class="verdict" style="background:#011F5B">PASS</span> <span class="meta">late starts are not limited by this budget</span></p><p class="meta">priority inheritance: the holder was seen running at or above the target priority in 46 of 46 blocks; a lower priority thread other than the holder ran in 0 of 46 blocks</p>
 <h2>Budget checks</h2><table><tr><th>Check</th><th>Measured</th><th>Limit</th><th>Result</th></tr><tr><td>wake_latency_p95_us</td><td>46.5</td><td>250.0</td><td class="pass">PASS</td></tr><tr><td>elapsed_p99_us</td><td>215.9</td><td>350.0</td><td class="pass">PASS</td></tr><tr><td>mutex_block_max_us</td><td>129.1</td><td>400.0</td><td class="pass">PASS</td></tr><tr><td>cycle_gaps_max</td><td>0.0</td><td>0.0</td><td class="pass">PASS</td></tr><tr><td>priority_inversion_max_us</td><td>0.0</td><td>50.0</td><td class="pass">PASS</td></tr><tr><td>unboosted_blocks_max</td><td>0.0</td><td>0.0</td><td class="pass">PASS</td></tr></table>
 <h2>Scheduling timeline around the longest mutex block</h2>
 <p class="meta">Bars show reconstructed scheduled intervals: time a thread was running. Labels show the thread priority when the trace records it. Dashed lines are cycle starts. The red box is the blocked interval.</p>

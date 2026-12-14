@@ -23,12 +23,11 @@ TL=
 # The kernel has one global trace session, so two captures on the same target
 # must not overlap. A lock directory is created atomically; a second capture
 # waits for up to 120 seconds and then gives up.
-# /dev/shmem is cleared on reboot, so a lock left by a power-off does not block later captures
-if [ -d /dev/shmem ]; then
-    LOCK=/dev/shmem/kevgate-capture.lock
-else
-    LOCK=/tmp/kevgate-capture.lock
-fi
+# The lock is a directory under /tmp. On this VM /tmp is a real directory: the run
+# manifests show "mkdir -p /tmp/kevgate-<run>" succeeding there. It is not put under
+# /dev/shmem, because the QNX 8.0 documentation says /dev/shmem does not support
+# directory creation.
+LOCK=/tmp/kevgate-capture.lock
 # If a capture was killed without running its trap, the lock stays behind. Remove it
 # only when no capture.sh or tracelogger process is running:
 #   pidin | grep -E "capture.sh|tracelogger"   (nothing listed)   then   rmdir LOCK

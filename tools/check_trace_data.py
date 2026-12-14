@@ -11,7 +11,7 @@ listed. Needs full history (actions/checkout with fetch-depth: 0).
 import subprocess
 import sys
 
-REF = sys.argv[1] if len(sys.argv) > 1 else "aabb62f"
+REF = sys.argv[1] if len(sys.argv) > 1 else "83c9187"
 
 
 def git(*args):

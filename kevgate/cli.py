@@ -63,6 +63,21 @@ def _ids(trace, budget):
         return (0, 0)
 
 
+def _open_percentile(done: list, lows: list, pct: float, limit: float) -> str:
+    """Percentile check with unfinished samples known only as lower bounds.
+
+    Returns "fail" if the percentile is already over the limit with the lower
+    bounds, "pass" if even unbounded growth of the unfinished samples cannot push
+    it over the limit, otherwise "unknown"."""
+    from .metrics import percentile
+    if percentile(list(done) + list(lows), pct) > limit:
+        return "fail"
+    big = max(list(done) + list(lows) + [limit]) * 10 + 1e9
+    if percentile(list(done) + [big] * len(lows), pct) > limit:
+        return "unknown"
+    return "pass"
+
+
 def validate(trace, metrics, budget, problems_fail: list | None = None) -> list:
     if problems_fail is None:
         problems_fail = []
@@ -174,6 +189,27 @@ def validate(trace, metrics, budget, problems_fail: list | None = None) -> list:
         if pending:
             problems.append(f"cycle {pending[0]['seq']} has no end marker and has not reached the completion "
                             "deadline yet, so it is not known whether it finishes in time")
+    ow = getattr(metrics, "open_wake_us", None)
+    if ow is not None and trace.events:
+        vals = metrics.wake_latency.values_us
+        for k in ("wake_latency_max_us",):
+            if k in lim:
+                if ow > float(lim[k]):
+                    problems_fail.append(f"the target was READY at the end of the trace and had already waited "
+                                         f"{ow:.1f} us to run, over the {float(lim[k]):g} us wake latency limit")
+                else:
+                    problems.append(f"the target was READY at the end of the trace and had not run again "
+                                    f"({ow:.1f} us so far), so its last wake latency is not known yet")
+        for k, pct in (("wake_latency_p95_us", 95), ("wake_latency_p99_us", 99)):
+            if k in lim:
+                verdict = _open_percentile(vals, [ow], pct, float(lim[k]))
+                if verdict == "fail":
+                    problems_fail.append(f"the target was READY at the end of the trace and had already waited "
+                                         f"{ow:.1f} us to run, which puts wake latency p{pct} over the "
+                                         f"{float(lim[k]):g} us limit")
+                elif verdict == "unknown":
+                    problems.append(f"the target was READY at the end of the trace and had not run again "
+                                    f"({ow:.1f} us so far), so wake latency p{pct} is not known yet")
     if "jitter_max_us" in lim and metrics.jitter.stats()["count"] == 0:
         problems.append("fewer than two cycle starts, so period jitter cannot be measured")
     # cycles that started but have no end marker: their elapsed and response times are lower bounds
@@ -190,19 +226,30 @@ def validate(trace, metrics, budget, problems_fail: list | None = None) -> list:
         else:
             if el_lim is not None:
                 problems.append("a cycle has no end marker, so its elapsed time is not known yet")
-        resp_keys = [k for k in ("response_max_us", "response_p99_us") if k in lim]
-        if resp_keys and lateness_enabled(budget):
-            rl = min(float(lim[k]) for k in resp_keys)
-            for c in open_cycles:
-                if c.get("late_us") is None:
-                    continue
-                so_far = trace.to_us(last_ev - c["start_cycles"]) + c["late_us"]
-                if so_far > rl:
-                    problems_fail.append(f"cycle {c['seq']} has no end marker and its response time is already "
-                                         f"{so_far:.1f} us, over the {rl:g} us response limit")
-                    break
+        if "elapsed_p99_us" in lim:
+            lows = [trace.to_us(last_ev - c["start_cycles"]) for c in open_cycles]
+            verdict = _open_percentile(metrics.elapsed.values_us, lows, 99, float(lim["elapsed_p99_us"]))
+            if verdict == "fail":
+                problems_fail.append(f"a cycle has no end marker and has already run {max(lows):.1f} us, which "
+                                     f"puts the elapsed p99 over the {float(lim['elapsed_p99_us']):g} us limit")
+            elif verdict == "unknown":
+                problems.append("a cycle has no end marker, so the elapsed p99 is not known yet")
+        lows = [trace.to_us(last_ev - c["start_cycles"]) + c["late_us"]
+                for c in open_cycles if c.get("late_us") is not None]
+        if "response_max_us" in lim and lows:
+            rl = float(lim["response_max_us"])
+            if max(lows) > rl:
+                problems_fail.append(f"a cycle has no end marker and its response time is already "
+                                     f"{max(lows):.1f} us, over the {rl:g} us response limit")
             else:
                 problems.append("a cycle has no end marker, so its response time is not known yet")
+        if "response_p99_us" in lim and lateness_enabled(budget) and lows:
+            verdict = _open_percentile(metrics.response.values_us, lows, 99, float(lim["response_p99_us"]))
+            if verdict == "fail":
+                problems_fail.append(f"a cycle has no end marker and its response time is already {max(lows):.1f} us, "
+                                     f"which puts the response p99 over the {float(lim['response_p99_us']):g} us limit")
+            elif verdict == "unknown":
+                problems.append("a cycle has no end marker, so the response p99 is not known yet")
     unresolved = [w for w in metrics.mutex_waits if not w.resolved and w.unlock_in_block]
     if unresolved:
         problems.append(f"{len(unresolved)} mutex waits could not be matched to a mutex address and unlock "
@@ -243,6 +290,8 @@ def run_check(trace_path, budget):
     # unfinished measurements: what is still open at the last event, as lower bounds
     unf = {"mutex_wait_open": bool(metrics.unfinished_waits),
            "mutex_wait_open_us": round(metrics.open_wait_us, 1) if metrics.open_wait_us is not None else None,
+           "wake_open": getattr(metrics, "open_wake_us", None) is not None,
+           "wake_open_us": round(metrics.open_wake_us, 1) if getattr(metrics, "open_wake_us", None) is not None else None,
            "cycles_without_end_marker": sum(1 for c in metrics.cycles if "end_cycles" not in c),
            "mutex_blocks_with_missing_evidence": sum(
                1 for w in metrics.mutex_waits if w.unknown_us > 0 or getattr(w, "uncertain", False)),

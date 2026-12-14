@@ -27,7 +27,8 @@ EVENT_RE = re.compile(
 )
 HEADER_RE = re.compile(r"^\s*(?P<key>[A-Z_]+)::\s*(?P<val>.*?)\s*$")
 KV_RE = re.compile(r'([A-Za-z_][\w()]*):("[^"]*"|[^\s,]+)')
-SEQ_RE = re.compile(r"sequence\s*=\s*(\d+)")
+SEQ_RE = re.compile(r"sequence\s*=\s*(\S+)")
+SEQ_NUM_RE = re.compile(r"^\d+$")
 HALF = 1 << 31
 
 
@@ -169,8 +170,11 @@ def parse_text(text: str) -> Trace:
                     malformed.append(f"CONTROL TIME record at line {no} has a missing or malformed msb")
             if cls == "CONTROL" and name == "BUFFER":
                 sm = SEQ_RE.search(m.group("rest"))
-                if sm:
-                    seqs.append(int(sm.group(1)))
+                if sm and SEQ_NUM_RE.match(sm.group(1).rstrip(",")):
+                    seqs.append(int(sm.group(1).rstrip(",")))
+                elif sm:
+                    malformed.append(f"CONTROL BUFFER record at line {no} has a malformed sequence number "
+                                     f"{sm.group(1)}")
                 else:
                     malformed.append(f"CONTROL BUFFER record at line {no} has no sequence number")
             if cls == "THREAD" and "priority" in params:

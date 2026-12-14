@@ -62,7 +62,7 @@ def main(argv):
     names = [os.path.basename(os.path.normpath(x)).split("-")[0].capitalize() for x in (a, b)]
     rows = [
         ("Budget hash matches", same("budget_sha256")),
-        ("Executable hash matches", same("rtbench_sha256")),
+        ("Executable hashes recorded in both manifests match (the executable itself is not kept)", same("rtbench_sha256")),
         ("Interferer burn matches", same("burn_us")),
         ("Timer mode matches", same("timer", "sleep")),  # manifests before the --timer option used sleep
         (f"{names[0]} output files verified", files_ok(a, ma)),

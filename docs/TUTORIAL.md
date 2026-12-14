@@ -29,7 +29,7 @@ python3 -m unittest discover -s tests -b
 On Windows use `py` instead of `python3`. The last lines are:
 
 ```
-Ran 100 tests
+Ran 116 tests
 
 OK
 ```
@@ -75,7 +75,7 @@ echo $?
 Shortened to the result lines:
 
 ```
-  priority inheritance: the holder was boosted to the target priority in 0 of 34 blocks; a lower
+  priority inheritance: the holder was seen running at or above the target priority in 0 of 34 blocks; a lower
       priority thread other than the holder ran in 22 of 34 blocks
 ...
   [PASS] wake_latency_p95_us      measured      43.2  limit     250.0
@@ -102,7 +102,7 @@ echo $?
 ```
 
 ```
-  priority inheritance: the holder was boosted to the target priority in 46 of 46 blocks; a lower
+  priority inheritance: the holder was seen running at or above the target priority in 46 of 46 blocks; a lower
       priority thread other than the holder ran in 0 of 46 blocks
 ...
   [PASS] wake_latency_p95_us      measured      46.5  limit     250.0

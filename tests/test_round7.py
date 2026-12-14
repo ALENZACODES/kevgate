@@ -156,3 +156,68 @@ class Round7ReportTests(unittest.TestCase):
                 with __import__("contextlib").redirect_stdout(__import__("io").StringIO()):
                     rc = main(["check", path, "--budget", os.path.join(ROOT, "budgets", "synthetic.toml")])
                 self.assertEqual(rc, 2)
+
+
+class Round7BoundaryTests(unittest.TestCase):
+    """Unfinished wakeups and percentile limits with unfinished samples."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self, text, body):
+        import contextlib
+        import io
+        path = os.path.join(self.tmp.name, "t.txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        bp = os.path.join(self.tmp.name, "b.toml")
+        with open(bp, "w", encoding="utf-8") as fh:
+            fh.write("[target]\nprocess = \"rtbench\"\ntid = 2\n[events]\nlateness_in_d1 = true\n"
+                     "[budget]\nperiod_us = 1000\n" + body)
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = main(["check", path, "--budget", bp])
+        return run_check(path, load_budget(bp))[2]["result"], rc
+
+    def test_unfinished_wakeup_over_limit_fails(self):
+        lines = base_lines()
+        last = int(lines[-1].split()[0][2:], 16)
+        text = "".join(lines) + f"t:0x{last + 900 * 2400:08x} CPU:00 THREAD  :THRUNNING     pid:241697 tid:3 priority:10 policy:2\n"
+        for key in ("wake_latency_max_us", "wake_latency_p99_us", "wake_latency_p95_us"):
+            with self.subTest(key=key):
+                self.assertEqual(self.check(text, f"{key} = 50\n"), ("FAIL", 1))
+
+    def many_cycles(self, unfinished_us):
+        lines = base_lines()
+        hdr_end = next(i for i, l in enumerate(lines) if l.startswith("t:"))
+        out = lines[:hdr_end + 5]
+        t = 0x10002000
+
+        def ev(dt, s):
+            nonlocal t
+            t += int(dt * 2400)
+            out.append(f"t:0x{t:08x} CPU:00 {s}\n")
+        ev(0, "THREAD  :THRUNNING     pid:241697 tid:2 priority:40 policy:2")
+        for n in range(200):
+            ev(10, f"USREVENT:EVENT:100, d0:0x{n:08x} d1:0x00000000")
+            ev(10, f"USREVENT:EVENT:101, d0:0x{n:08x} d1:0x00000000")
+            ev(5, "THREAD  :THREADY       pid:241697 tid:2 priority:40 policy:2")
+            ev(5, "THREAD  :THRUNNING     pid:241697 tid:2 priority:40 policy:2")
+        ev(10, "USREVENT:EVENT:100, d0:0x000000c8 d1:0x00000000")
+        ev(unfinished_us, "THREAD  :THRUNNING     pid:241697 tid:3 priority:10 policy:2")
+        return "".join(out)
+
+    def test_unfinished_cycle_elapsed_p99(self):
+        self.assertEqual(self.check(self.many_cycles(194), "elapsed_p99_us = 50\n"), ("PASS", 0))
+
+    def test_unfinished_cycle_response_p99_is_not_a_maximum(self):
+        text = self.many_cycles(100)
+        self.assertEqual(self.check(text, "response_p99_us = 50\n"), ("PASS", 0))
+        self.assertEqual(self.check(text, "response_max_us = 50\n"), ("FAIL", 1))
+
+    def test_malformed_buffer_sequence_is_invalid(self):
+        with open(os.path.join(ROOT, "traces", "wide-clean.txt"), encoding="utf-8") as fh:
+            text = fh.read().replace("sequence = 1,", "sequence = 1x,", 1)
+        self.assertEqual(self.check(text, "wake_latency_p95_us = 250\n"), ("INVALID", 2))

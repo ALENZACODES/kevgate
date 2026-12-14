@@ -197,7 +197,7 @@ def main():
     if others:
         print(f"## Other committed traces ({len(others)})\n")
         print("These traces are committed but are not part of the sets above, so they are not counted in the "
-              "totals. The timer captures are traces of the periodic timer clock, not of the rtbench loop.\n")
+              "totals. The timer captures are rtbench runs made with the periodic timer clock, not with nanosleep.\n")
         print("| Trace | Mode | Rechecked, p99 budget | Rechecked, current budget | What it is |")
         print("|---|---|---|---|---|")
         for name, mode, path, what in others:
@@ -222,7 +222,7 @@ def main():
             print(f"| {label} | {bname} | " + " | ".join(cells) + f" | {tot[0]} of {tot[1]} |")
     print(f"\nCapture-step errors with no trace: {len(errs)}.")
     print()
-    print('## Captured run files and the name change\n\nCommit feb6e4c changed 154 captured run files: 77 HTML reports and 77 manifest.json files. In the HTML reports only the author name text changed. In the manifests the only other change is the sha256 recorded for those HTML reports, which was updated so each manifest still matches its report. No trace or event data changed: every .kev.gz and .txt.gz file is byte-identical to aabb62f, and `python3 tools/check_trace_data.py aabb62f` checks this in CI. The `git_commit`, budget and source hashes in the manifests still name the commit that made each capture (aabb62f for the new validation set, earlier commits for older runs), not feb6e4c or later commits.\n')
+    print('## Captured run files and the name change\n\nCommit feb6e4c changed 154 captured run files: 77 HTML reports and 77 manifest.json files. In the HTML reports only the author name text changed. In the manifests the only other change is the sha256 recorded for those HTML reports, which was updated so each manifest still matches its report. No trace or event data changed: every .kev.gz and .txt.gz file is byte-identical to 83c9187, and `python3 tools/check_trace_data.py aabb62f` checks this in CI. The `git_commit`, budget and source hashes in the manifests still name the commit that made each capture (aabb62f for the new validation set, earlier commits for older runs), not feb6e4c or later commits.\n')
 
 
 if __name__ == "__main__":

@@ -8,13 +8,13 @@ Demo video: https://youtu.be/R21wlAxOmiY
 
 ## Status
 
-**Changes since the video was recorded.** The demo was recorded against an earlier revision of kevgate. Since then the repository has grown to 112 passing unit tests, and there are four exit statuses: 0 PASS, 1 FAIL, 2 INVALID TRACE and 3 CONFIG ERROR for a wrong budget file. The demo reports p99 wake latency. The current regression budget checks p95 wake latency against 250 us instead, a change made after later captures failed the p99 check, and both budgets and their results are kept in `traces/RESULTS.md`. Mutex ownership is inferred from the matching unlock call. The repository also holds the later validation captures and the unsuccessful experiments.
+**Changes since the video was recorded.** The demo was recorded against an earlier revision of kevgate. Since then the repository has grown to 116 passing unit tests, and there are four exit statuses: 0 PASS, 1 FAIL, 2 INVALID TRACE and 3 CONFIG ERROR for a wrong budget file. The demo reports p99 wake latency. The current regression budget checks p95 wake latency against 250 us instead, a change made after later captures failed the p99 check, and both budgets and their results are kept in `traces/RESULTS.md`. Mutex ownership is inferred from the matching unlock call. The repository also holds the later validation captures and the unsuccessful experiments.
 
 
 | Part | State |
 |---|---|
 | Trace parser for traceprinter text | Done. Tested on real traceprinter 1.02 output from QNX 8.0 (`traces/`). |
-| Metrics, budget checks, inversion findings, diff mode, fail closed checks | Done. 100 unit tests pass on Linux with Python 3.12 and 3.13. The runner tests use /bin/sh stand-ins and are skipped on native Windows Python. |
+| Metrics, budget checks, inversion findings, diff mode, fail closed checks | Done. 116 unit tests pass on Linux with Python 3.12 and 3.13. The runner tests use /bin/sh stand-ins and are skipped on native Windows Python. |
 | Text, JSON, JUnit XML and HTML output | Done. The HTML report has a scheduling timeline, late starts, sample coverage and trace integrity. |
 | `target/rtbench.c` workload with four modes | Built with `qcc -Vgcc_ntox86_64` from QNX SDP 8.0 and run on QNX 8.0 in a VirtualBox VM. |
 | Real traces from QNX 8.0 | Captured, in `traces/`. How the budget was set is in `traces/CALIBRATION.md`. |
@@ -129,7 +129,7 @@ for %n in (clean hog inversion recovery) do traceprinter -f %n.kev -o %n.txt
 `capture.sh FAULT [NAME] [BURN_US] [OUTDIR] [TIMER]` runs `tracelogger -w -s 4` on the target while rtbench does 2,000 cycles requested at a 1 ms period and writes the `.kev` to `/dev/shmem`. It does not run traceprinter. This VM image doesn't include traceprinter, so the `.kev` is converted on the host. Then:
 
 ```
-python3 -m kevgate check wide-clean.txt --budget budgets/rtbench.toml
+python3 -m kevgate check clean.txt --budget budgets/rtbench.toml
 ```
 
 Tip: with the VirtualBox virtio network card, OpenSSH from Windows can fail with "Corrupted MAC on input". Adding `-o Ciphers=aes128-ctr -o MACs=hmac-sha2-256` to ssh and scp worked.
@@ -215,7 +215,7 @@ Other keys: `wake_latency_p99_us`, `expected_cycles`, `cycles_min`, `min_wake_sa
 - The committed traces come from a VM, so absolute numbers say little about real hardware. In the repeated runs the same budget passed 10 of 10 clean runs and 10 of 10 recovery runs, and failed 10 of 10 hog runs and 10 of 10 inversion runs.
 - The timing limits come from a small set of clean runs on one VM.
 - The wake latency check uses p95, which ignores the slowest 5 percent of wakeups. The mutex blocked time limit is a maximum, so one long block fails the run even though host stalls can cause long blocks in a VM.
-- An unfinished measurement cannot pass. A mutex wait still open at the end of the trace, or a cycle with no end marker, gives INVALID when a check that depends on it cannot be decided yet, and FAIL when what has been measured already breaks the limit. A cycle with no end marker that has not reached the completion deadline yet is INVALID when the budget limits completion misses.
+- An unfinished measurement cannot pass. A mutex wait still open at the end of the trace, a cycle with no end marker, or a target that became READY and had not run again when the trace ended, gives INVALID when a check that depends on it cannot be decided yet, and FAIL when what has been measured already breaks the limit. For a percentile limit, the unfinished samples count as lower bounds: the check fails if the percentile is already over the limit, passes if no amount of growth can push it over, and is INVALID otherwise. A cycle with no end marker that has not reached the completion deadline yet is INVALID when the budget limits completion misses.
 - Start lateness depends on the timer that wakes the loop. On this VM many cycles start late even in clean runs (see `traces/CALIBRATION.md`), so late starts are reported but not used as a limit.
 
 ## Deadline profile

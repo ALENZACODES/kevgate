@@ -532,11 +532,18 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                 nosleep += 1
         prev_start = st
     span = trace.to_us(trace.events[-1].cycles - t0) if trace.events else 0.0
+    # the target became READY and had not run again when the trace ended: its wake
+    # latency so far is a lower bound
+    open_wake = None
+    if ready_at is not None and w is None and trace.events:
+        open_wake = trace.to_us(trace.events[-1].cycles - ready_at)
+    span = trace.to_us(trace.events[-1].cycles - t0) if trace.events else 0.0
     m = Metrics(
         _thread_key(trace, pid, tid), wake, late, jitter, elapsed, mblocked, post, waits,
         seen, gaps, late_cycles, unmatched_starts, 0, foreign, unfinished, span,
         trace.wide, prio_of.get((pid, tid)), cycles_rec, segments)
     m.problems = problems
+    m.open_wake_us = open_wake
     m.no_sleep_cycles = nosleep
     m.no_sleep_known = nosleep_known
     wake.times = wake_times

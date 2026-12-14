@@ -25,7 +25,17 @@ https://youtu.be/R21wlAxOmiY
 
 ### Changes since the video was recorded
 
-The demo was recorded against an earlier revision of kevgate. Since then the repository has grown to 112 passing unit tests, and there are four exit statuses: 0 PASS, 1 FAIL, 2 INVALID TRACE and 3 CONFIG ERROR for a wrong budget file. The demo reports p99 wake latency. The current regression budget checks p95 wake latency against 250 us instead, a change made after later captures failed the p99 check, and both budgets and their results are kept in `traces/RESULTS.md`. Mutex ownership is inferred from the matching unlock call. The repository also holds the later validation captures and the unsuccessful experiments.
+The demo was recorded against an earlier revision of kevgate. Since then the repository has grown to 116 passing unit tests, and there are four exit statuses: 0 PASS, 1 FAIL, 2 INVALID TRACE and 3 CONFIG ERROR for a wrong budget file. The demo reports p99 wake latency. The current regression budget checks p95 wake latency against 250 us instead, a change made after later captures failed the p99 check, and both budgets and their results are kept in `traces/RESULTS.md`. Mutex ownership is inferred from the matching unlock call. The repository also holds the later validation captures and the unsuccessful experiments.
+
+### Results at a glance
+
+- 116 passing unit tests.
+- Real QNX 8.0 captures on an x86_64, single-CPU VM.
+- 20 of 20 fresh validation captures gave the expected verdict under the current p95 regression budget.
+- Counting the four wide reference traces and every sleep-mode capture set, the current budget gives the expected result in 110 of 111 captures. One recovery capture is the exception.
+- In the reference captures, priority-inheritance recovery cut the longest mutex block from 11,383 us to 129 us.
+- All historical failures and budget changes stay published.
+- The regression budget does not guarantee hard real-time deadline compliance. All validation ran on one VM.
 
 ### Inspiration
 

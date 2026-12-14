@@ -29,15 +29,15 @@ Holder boost across the repeated runs: in all 10 inversion runs the holder ran a
 
 The table below is printed by `python3 tools/summarize.py budgets/rtbench.toml traces/clean.txt traces/hog.txt traces/inversion.txt traces/wide-clean.txt traces/wide-hog.txt traces/wide-inversion.txt traces/wide-recovery.txt`, so every number comes from kevgate's own output. The three fast event traces are INVALID because the current budget checks priority inversion, and fast events do not record priorities. When they were first captured, before those checks existed, they gave PASS, FAIL and FAIL.
 
-| Trace | Result | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late starts | Mutex waits | Inversion findings | Start lateness p50 (us) |
-|---|---|---|---|---|---|---|---|---|
-| `clean.txt` | INVALID | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
-| `hog.txt` | INVALID | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
-| `inversion.txt` | INVALID | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
-| `wide-clean.txt` | PASS | 103.1 | 162.4 | 0.0 | 870 | 0 | 0 | 944 |
-| `wide-hog.txt` | FAIL | 490.6 | 172.0 | 0.0 | 29 | 0 | 0 | 388 |
-| `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11383.2 | 821 | 34 | 22 | 945 |
-| `wide-recovery.txt` | PASS | 125.4 | 215.9 | 129.1 | 351 | 46 | 0 | 260 |
+| Trace | Result | Wake p95 (us) | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late starts | Mutex waits | Inversion findings | Start lateness p50 (us) |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean.txt` | INVALID | 50.8 | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
+| `hog.txt` | INVALID | 418.4 | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
+| `inversion.txt` | INVALID | 44.6 | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
+| `wide-clean.txt` | PASS | 45.1 | 103.1 | 162.4 | 0.0 | 870 | 0 | 0 | 944 |
+| `wide-hog.txt` | FAIL | 446.5 | 490.6 | 172.0 | 0.0 | 29 | 0 | 0 | 388 |
+| `wide-inversion.txt` | FAIL | 43.2 | 66.8 | 230.1 | 11383.2 | 821 | 34 | 22 | 945 |
+| `wide-recovery.txt` | PASS | 46.5 | 125.4 | 215.9 | 129.1 | 351 | 46 | 0 | 260 |
 
 ## Earlier calibration runs (fast events)
 

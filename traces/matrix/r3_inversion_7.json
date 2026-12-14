@@ -790,6 +790,8 @@
   "unfinished": {
     "mutex_wait_open": false,
     "mutex_wait_open_us": null,
+    "wake_open": false,
+    "wake_open_us": null,
     "cycles_without_end_marker": 0,
     "mutex_blocks_with_missing_evidence": 0,
     "mutex_blocks_with_unknown_holder_boost": 0
