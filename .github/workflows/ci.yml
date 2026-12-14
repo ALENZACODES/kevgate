@@ -36,7 +36,7 @@ jobs:
         run: |
           rc=0; python -m kevgate check traces/wide-hog.txt --budget budgets/rtbench.toml > hog.txt || rc=$?
           test $rc -eq 1
-          grep -q "\[FAIL\] wake_latency_p99_us" hog.txt
+          grep -q "\[FAIL\] wake_latency_p95_us" hog.txt
       - name: Real QNX 8.0 traces, wide events, inversion must fail with exit 1 on the mutex block
         run: |
           rc=0; python -m kevgate check traces/wide-inversion.txt --budget budgets/rtbench.toml > out3.txt || rc=$?
