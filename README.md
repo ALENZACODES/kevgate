@@ -4,6 +4,8 @@ kevgate turns QNX OS 8.0 kernel event traces into timing tests that pass or fail
 
 You capture a trace with `tracelogger` while your real-time code runs, convert it with `traceprinter`, and give kevgate a small budget file: wake-up latency, period jitter, cycle execution time, mutex wait time and missed cycles. kevgate measures each one from the kernel's own THREADY, THRUNNING and THMUTEX events and your TraceEvent() user markers, checks them against the budget, and exits 0 or 1. When a critical thread waits on a mutex too long while some other thread uses the CPU, kevgate names that thread as a priority inversion candidate.
 
+Demo video (2:32, recorded on QNX 8.0): https://youtu.be/d8J1faTXNvc
+
 The point: a timing regression should break CI the same way a failing unit test does, instead of showing up weeks later as a field bug.
 
 ## Status

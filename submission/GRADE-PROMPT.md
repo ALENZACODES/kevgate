@@ -10,7 +10,9 @@ Score it 0 to 100. Use the four official criteria, equally weighted (25 points e
 
 Then list the exact fixes that would raise the score the most, in order of points gained. For each fix say what to change, in which file or field, and how many points you expect it to add. Be concrete: name the file, function, sentence, or video shot. Flag anything that would fail Stage One (the pass or fail check that the project genuinely builds for or runs on QNX 8.0), anything that reads as overclaiming, and any rule problem.
 
-Known state: the real traces were captured on QNX SDP 8.0 running in a VirtualBox VM (one CPU) and are committed in traces/. The demo video is not recorded yet, so grade the video script as the plan for it, and say what score the entry would reach once a video that follows the script is uploaded. Unit-test fixtures in fixtures/ are synthetic and labelled as such; the traces/ files are real.
+Links for reference (the full text of everything is pasted below, so you do not need to open them): repo https://github.com/ALENZACODES/kevgate , demo video https://youtu.be/d8J1faTXNvc (2:32, public, narrated screen recording of the real QNX 8.0 VM session and kevgate output).
+
+Known state: the real traces were captured on QNX SDP 8.0 running in a VirtualBox VM (one CPU) and are committed in traces/. The demo video is now recorded and public; the script below is what it follows, so grade the video from the script and the description of it. Unit-test fixtures in fixtures/ are synthetic and labelled as such; the traces/ files are real.
 
 ## Official requirements (from the hackathon page)
 

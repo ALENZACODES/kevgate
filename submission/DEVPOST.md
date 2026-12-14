@@ -20,11 +20,11 @@ C, Python, QNX SDP 8.0, qcc, tracelogger, traceprinter, VirtualBox, GitHub Actio
 ## Try it out links
 
 - Code: https://github.com/ALENZACODES/kevgate
-- Video: [public YouTube URL]
+- Video: https://youtu.be/d8J1faTXNvc
 
 ## Video demo link
 
-[public YouTube URL, under 3 minutes]
+https://youtu.be/d8J1faTXNvc (2:32)
 
 ## About the project (story)
 
