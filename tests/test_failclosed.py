@@ -101,7 +101,7 @@ class FailClosedTests(unittest.TestCase):
         self.assertEqual(d["result"], "INVALID")
 
     def test_unknown_and_empty_budgets(self):
-        bad = open(REAL_BUDGET).read().replace("wake_latency_p99_us", "wake_latency_p99_usec")
+        bad = open(REAL_BUDGET).read().replace("wake_latency_p95_us", "wake_latency_p95_usec")
         with self.assertRaises(InvalidInput):
             load_budget(self.write("u.toml", bad))
         with self.assertRaises(InvalidInput):

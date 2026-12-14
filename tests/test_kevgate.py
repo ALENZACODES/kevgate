@@ -90,7 +90,7 @@ class RealTraceTests(unittest.TestCase):
     def test_hog_fails_on_wake_latency(self):
         d = self.check("hog")
         failed = {v["check"] for v in d["verdicts"] if not v["pass"]}
-        self.assertEqual(failed, {"wake_latency_p99_us"})
+        self.assertEqual(failed, {"wake_latency_p95_us"})
 
     def test_inversion_names_thread_4(self):
         d = self.check("inversion")

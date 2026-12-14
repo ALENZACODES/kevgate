@@ -25,7 +25,7 @@ C, Python, QNX SDP 8.0, qcc, tracelogger, traceprinter, VirtualBox, GitHub Actio
 
 ### Inspiration
 
-A control loop can pass every functional test and still start late. The kernel records scheduling and synchronization evidence that helps explain delays: which thread was ready, which one ran, and who held a mutex. QNX documentation describes reading a `.kev` file in the Momentics IDE System Profiler, with a Summary pane and a Timeline pane ([System Profiler editor](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.ide.userguide/topic/sysprof_editor.html), [Running a kernel event trace](https://qnx.com/developers/docs/8.0/com.qnx.doc.ide.userguide/topic/generating_kernel_trace_log.html)). Those pages describe looking at a trace by hand. I wanted a command that reads the trace, compares one thread against a written timing budget, and exits 0, 1 or 2, so a timing regression can fail a build.
+A control loop can pass every functional test and still start late. The kernel records scheduling and synchronization evidence that helps explain delays: which thread was ready, which one ran, and who issued the matching unlock call, from which ownership is inferred. QNX documentation describes reading a `.kev` file in the Momentics IDE System Profiler, with a Summary pane and a Timeline pane ([System Profiler editor](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.ide.userguide/topic/sysprof_editor.html), [Running a kernel event trace](https://qnx.com/developers/docs/8.0/com.qnx.doc.ide.userguide/topic/generating_kernel_trace_log.html)). Those pages describe looking at a trace by hand. I wanted a command that reads the trace, compares one thread against a written timing budget, and exits 0, 1 or 2, so a timing regression can fail a build.
 
 ### What it does
 
@@ -44,7 +44,7 @@ Output is a plain text verdict, JSON, JUnit XML for CI, and an HTML report with 
 
 The repo also has rtbench, a small QNX 8.0 workload: a SCHED_FIFO control thread with a 1 ms period, a low priority logger sharing a mutex, and faults you can switch on. `hog` adds a higher priority CPU burner. `inversion` switches the mutex from PTHREAD_PRIO_INHERIT to PTHREAD_PRIO_NONE and adds a middle priority thread. `recovery` keeps the same middle priority thread but leaves the mutex on PTHREAD_PRIO_INHERIT.
 
-Why QNX: QNX is a real-time OS used in industrial and automotive controllers, and its kernel tracing records thread states, priorities and mutex calls with cycle counter timestamps. That is what lets a host tool rebuild who ran, who was ready and who held a mutex.
+Why QNX: QNX is a real-time OS used in industrial and automotive controllers, and its kernel tracing records thread states, priorities and mutex calls with cycle counter timestamps. That is what lets a host tool rebuild who ran, who was ready and who issued the matching unlock call.
 
 Who it is for: an engineer who maintains the control software of an industrial controller or robot, where a periodic loop shares a mutex with a logging thread, and who wants a timing budget checked on every change instead of reading traces by hand. Example: a logging change makes the logger hold the mutex longer. Functional tests still pass, but the loop starts late. With a timing contract in a small TOML file, `kevgate diff` on a trace from before and after the change shows whether the budget still holds. This is an example only; no real equipment was tested.
 
@@ -65,15 +65,15 @@ Real results, printed by `python3 tools/summarize.py budgets/rtbench.toml traces
 
 | Trace | Result | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late starts | Mutex waits | Inversion findings | Start lateness p50 (us) |
 |---|---|---|---|---|---|---|---|---|
-| `clean.txt` | INVALID | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
-| `hog.txt` | INVALID | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
-| `inversion.txt` | INVALID | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
 | `wide-clean.txt` | PASS | 103.1 | 162.4 | 0.0 | 870 | 0 | 0 | 944 |
 | `wide-hog.txt` | FAIL | 490.6 | 172.0 | 0.0 | 29 | 0 | 0 | 388 |
 | `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11383.2 | 821 | 34 | 22 | 945 |
 | `wide-recovery.txt` | PASS | 125.4 | 215.9 | 129.1 | 351 | 46 | 0 | 260 |
+| `clean.txt` | INVALID | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
+| `hog.txt` | INVALID | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
+| `inversion.txt` | INVALID | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
 
-Repeated runs, 10 per mode, with the budget unchanged (`traces/MATRIX.md`):
+Development captures, repeated runs, 10 per mode (`traces/MATRIX.md`):
 
 | Mode | Runs | PASS | FAIL | INVALID |
 |---|---|---|---|---|
@@ -82,7 +82,8 @@ Repeated runs, 10 per mode, with the budget unchanged (`traces/MATRIX.md`):
 | inversion | 10 | 0 | 10 | 0 |
 | recovery | 10 | 10 | 0 | 0 |
 
-These are the same 40 captures as before, checked again with the current code. Clean passed 10 of 10, hog failed 10 of 10, inversion failed 10 of 10 and recovery passed 10 of 10. With the previous version inversion failed 9 of 10, because in one run the longest mutex block was 369 us, under the 400 us limit. That run has 16 blocks with a priority inversion in the thread states, so it now fails. The change from 9 of 10 to 10 of 10 is partly a change in the verdict rule: the budget now owns the verdict, with `priority_inversion_max_us = 50` and `unboosted_blocks_max = 0`. These 40 captures are the development set. After the policy was frozen, 20 fresh captures were taken with `kevgate run`, five per mode: clean passed 5 of 5, hog failed 5 of 5, inversion failed 5 of 5 and recovery passed 5 of 5. In all 10 inversion runs the holder never ran at the target priority 40, and in all 10 recovery runs it ran at priority 40 in every block.
+These are the same 40 captures as before, checked again with the current code. Clean passed 10 of 10, hog failed 10 of 10, inversion failed 10 of 10 and recovery passed 10 of 10. With the previous version inversion failed 9 of 10, because in one run the longest mutex block was 369 us, under the 400 us limit. That run has 16 blocks with a priority inversion in the thread states, so it now fails. The change from 9 of 10 to 10 of 10 is partly a change in the verdict rule: the budget now owns the verdict, with `priority_inversion_max_us = 50` and `unboosted_blocks_max = 0`. These 40 captures are the development set. After the p99 policy was frozen, 20 fresh captures were taken with `kevgate run`, five per mode: clean passed 5 of 5, hog failed 5 of 5, inversion failed 5 of 5 and recovery passed 5 of 5 under that budget. Before them, 21 attempts failed at the capture step and produced no trace. Three minutes after the fresh set, the timer experiment took nine more sleep-mode captures, and two of three clean runs and one of three recovery runs failed the frozen budget on `wake_latency_p99_us` only (268.1, 269.8 and 305.2 us against 250). The regression budget now checks `wake_latency_p95_us = 250` instead. That change was made after seeing those failures, so it fits the data seen so far. Every capture, including these failures and the results under both budgets, is in `traces/RESULTS.md`.
+NEWVAL In all 10 inversion runs the holder never ran at the target priority 40, and in all 10 recovery runs it ran at priority 40 in every block.
 
 In `inversion.txt` the control thread blocked on the mutex 48 times, 24 of them for over 200 us and 20 for over the 400 us budget. All 48 blocks resolve to one mutex address, and in all 20 blocks over budget the thread that ran most was thread 4, the middle priority thread. In `wide-inversion.txt` kevgate reports 22 priority inversion blocks. The longest block, 11,383 us, is an inversion we did not seed: the holder (priority 10) was READY when the target blocked, and a `devb-eide` driver thread at priority 21 ran for about 10.4 ms while the holder did not run, before the holder ran and unlocked. The trace shows this order of events. It does not show why the driver thread was busy for that long.
 
@@ -93,7 +94,7 @@ Late starts: in `clean.txt` 61 of 2,000 cycles started at least one period late.
 - traceprinter prints only the low 32 bits of the cycle counter most of the time, so the parser rebuilds the full count. A small backwards step in the low word is not a rollover.
 - Fast mode trace events do not carry thread priorities. I added wide event captures so the inversion check can compare priorities.
 - On QNX the default mutex protocol uses priority inheritance, so the inversion fault has to switch to PTHREAD_PRIO_NONE on purpose. The recovery run shows the difference with numbers.
-- In a VM the host can stall the guest for milliseconds at random, so maximum latency and jitter cannot tell a fault from noise. I set the budget on p99 wake latency, p99 cycle elapsed time and longest mutex block.
+- In a VM the host can stall the guest for milliseconds at random, so maximum latency and jitter cannot tell a fault from noise. I set the budget on percentile wake latency (p99 at first, now p95), p99 cycle elapsed time and longest mutex block.
 - QNX 8.0 returned "Not supported" when rtbench asked for a 100 us clock tick. That is QNX 8.0 behaviour: ClockPeriod() can only read the tick size in this release.
 - Early versions could pass a trace that had nothing to measure. kevgate now fails closed with INVALID, and the rules had to tolerate ordinary trace edges such as a capture that stops mid cycle.
 

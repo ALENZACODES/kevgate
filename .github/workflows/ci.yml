@@ -64,3 +64,40 @@ jobs:
           echo "all $(ls traces/matrix/*.json | wc -l) JSON files reproduced"
       - name: Example budget from the README works
         run: python -m kevgate check traces/wide-clean.txt --budget budgets/example-controller.toml
+      - name: Re-check the fresh validation traces and verify their files against the manifests
+        run: |
+          python - <<'PY'
+          import glob, gzip, hashlib, json, os, shutil, tempfile
+          from kevgate.budget import load_budget
+          from kevgate.cli import run_check
+          b = load_budget("budgets/rtbench.toml")
+          n = bad = 0
+          for d in sorted(glob.glob("traces/validation/*/") + glob.glob("traces/validation-p95/*/")):
+              m = json.load(open(os.path.join(d, "manifest.json")))
+              for name, want in (m.get("files") or {}).items():
+                  p = os.path.join(d, name)
+                  if os.path.isfile(p):
+                      data = open(p, "rb").read()
+                  elif os.path.isfile(p + ".gz"):
+                      data = gzip.open(p + ".gz", "rb").read()
+                  elif name == "rtbench":
+                      continue
+                  else:
+                      raise SystemExit(f"missing {p}")
+                  if hashlib.sha256(data).hexdigest() != want:
+                      raise SystemExit(f"hash mismatch {p}")
+              txt = [t for t in glob.glob(os.path.join(d, "*.txt.gz"))]
+              if not txt:
+                  continue
+              tmp = tempfile.mktemp(suffix=".txt")
+              open(tmp, "wb").write(gzip.open(txt[0], "rb").read())
+              res = run_check(tmp, b)[2]["result"]
+              os.remove(tmp)
+              n += 1
+              print(os.path.basename(d.rstrip("/")), "recorded", m["result"], "now", res)
+          print(f"{n} fresh traces re-checked, all manifest hashes verified")
+          PY
+      - name: Consolidated results file matches the committed file
+        run: python tools/results.py | diff - traces/RESULTS.md
+      - name: Verify a fresh inversion and recovery pair
+        run: python tools/verify_pair.py $(ls -d traces/validation/inversion-* | tail -1) $(ls -d traces/validation/recovery-* | tail -1)

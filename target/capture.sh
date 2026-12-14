@@ -20,7 +20,21 @@ TIMER=${5:-sleep}
 OUTDIR=${OUTDIR%/}
 OUT=$OUTDIR/$NAME.kev
 TL=
+# The kernel has one global trace session, so two captures on the same target
+# must not overlap. A lock directory is created atomically; a second capture
+# waits for up to 120 seconds and then gives up.
+LOCK=/tmp/kevgate-capture.lock
+i=0
+until mkdir "$LOCK" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -ge 120 ]; then
+        echo "capture.sh: another capture holds $LOCK, giving up" >&2
+        exit 2
+    fi
+    sleep 1
+done
 cleanup() {
+    rmdir "$LOCK" 2>/dev/null || true
     # stop tracelogger if the capture was interrupted before it finished
     if [ -n "$TL" ]; then
         if kill -0 "$TL" 2>/dev/null; then

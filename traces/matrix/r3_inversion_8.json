@@ -27,6 +27,7 @@
     "count": 2000,
     "min_us": 110.26,
     "p50_us": 616.44,
+    "p95_us": 2098.6,
     "p99_us": 2317.55,
     "max_us": 2643.16
   },
@@ -39,6 +40,7 @@
     "count": 1441,
     "min_us": 0.28,
     "p50_us": 14.14,
+    "p95_us": 40.73,
     "p99_us": 48.43,
     "max_us": 143.03
   },
@@ -46,6 +48,7 @@
     "count": 2000,
     "min_us": 0.0,
     "p50_us": 500.5,
+    "p95_us": 1973.05,
     "p99_us": 2205.02,
     "max_us": 2356.0
   },
@@ -53,6 +56,7 @@
     "count": 1999,
     "min_us": 0.14,
     "p50_us": 428.31,
+    "p95_us": 1397.68,
     "p99_us": 1609.32,
     "max_us": 1859.52
   },
@@ -60,6 +64,7 @@
     "count": 2000,
     "min_us": 110.25,
     "p50_us": 110.4,
+    "p95_us": 117.49,
     "p99_us": 423.38,
     "max_us": 1565.16
   },
@@ -67,6 +72,7 @@
     "count": 50,
     "min_us": 0.71,
     "p50_us": 157.55,
+    "p95_us": 931.54,
     "p99_us": 1222.54,
     "max_us": 1450.99
   },
@@ -74,6 +80,7 @@
     "count": 50,
     "min_us": 0.26,
     "p50_us": 0.38,
+    "p95_us": 0.77,
     "p99_us": 0.93,
     "max_us": 1.06
   },
@@ -92,9 +99,9 @@
   },
   "verdicts": [
     {
-      "check": "wake_latency_p99_us",
+      "check": "wake_latency_p95_us",
       "limit": 250.0,
-      "measured": 48.43,
+      "measured": 40.73,
       "pass": true
     },
     {
@@ -1230,9 +1237,9 @@
   "completion_misses": 0,
   "max_overrun_us": 0.0,
   "deadline_misses": 0,
-  "cycles_started_without_sleeping": 906,
-  "cycles_with_known_lateness": 2000,
+  "cycles_started_without_sleeping": 512,
+  "cycles_with_known_lateness": 1999,
   "result": "FAIL",
   "trace_sha256": "5fe45e4c35a91a1ea089465f26457897a360869fb06aede6366e72ce09689714",
-  "budget_sha256": "b7fe84a1fb00ff7d29b3938f1e23e39b2804f05cbf807dc8e68f976482464b1a"
+  "budget_sha256": "41e864c73058376ef600daba7581b09e008e4d78be033c7e04ac34fcb437b0b8"
 }

@@ -34,6 +34,7 @@ class Series:
             "count": len(v),
             "min_us": min(v) if v else 0.0,
             "p50_us": percentile(v, 50),
+            "p95_us": percentile(v, 95),
             "p99_us": percentile(v, 99),
             "max_us": max(v) if v else 0.0,
         }
@@ -65,6 +66,8 @@ class Wait:
     holder_known_state: bool = False
     unlock_in_block: bool = True   # matched unlock happened before the target became READY
     slices: list = field(default_factory=list)  # (start, end, runner, runner_prio, holder_ready, holder_prio)
+    unknown_us: float = 0.0    # time in the block where the holder state or a needed priority is missing
+    boost: str = "unknown"     # boosted / unboosted / unknown: holder seen at or above the target priority in force
 
 
 @dataclass
@@ -113,6 +116,7 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
             cycle_start: int = 100, cycle_end: int = 101, lateness_in_d1: bool = True) -> Metrics:
     wake = Series("wake_latency")
     wake_times: list = []   # (ready_us, running_us) for each wake latency sample
+    target_block_events: list = []   # cycles at which the target entered a blocked state
     late = Series("start_lateness")
     jitter = Series("period_jitter")
     elapsed = Series("cycle_elapsed")
@@ -207,6 +211,9 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
         if w["unlock"] is not None and w["ready"] is not None and w["unlock"] > w["ready"]:
             unlock_in = False
         uncertain = False
+        unknown_cyc = 0
+        drawn: list = []
+        boost = "unknown"
         if holder is not None and w["ready"] is not None:
             h = holder
             tgt = (pid, tid)
@@ -235,17 +242,52 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                     tp = prio.get(tgt)
                     if st is None:
                         uncertain = True
+                        unknown_cyc += nxt - t
+                        drawn.append((trace.to_us(t - t0), trace.to_us(nxt - t0), runner, None, None, None))
                         continue
-                    if st in READY_STATES:
+                    hready = st in READY_STATES
+                    inv_here = False
+                    if hready:
                         known = True
                         hready_us += nxt - t
                         r_p = prio.get(runner, rp) if runner is not None else rp
-                        if (runner is not None and runner != h and runner != tgt and runner != IDLE
-                                and r_p is not None and hp is not None and tp is not None
-                                and hp < r_p < tp):
+                        other = runner is not None and runner != h and runner != tgt and runner != IDLE
+                        if other and (r_p is None or hp is None or tp is None):
+                            # a needed priority is missing: this interval cannot be classified
+                            unknown_cyc += nxt - t
+                        elif (other and hp < r_p < tp):
                             inv_us += nxt - t
+                            inv_here = True
                             key = _thread_key(trace, runner[0], runner[1])
                             inv_threads[key] = inv_threads.get(key, 0) + (nxt - t)
+                        elif hp is None or tp is None:
+                            unknown_cyc += nxt - t
+                    drawn.append((trace.to_us(t - t0), trace.to_us(nxt - t0), runner, None, hready, inv_here))
+            ei = 0
+            state = dict(w["state0"])
+            prio = dict(w["prio0"])
+            # holder boost, judged against the target priority in force while the holder ran
+            seen_run = False
+            boost_unknown = False
+            boosted = False
+            for (a, b, runner, rp) in w["slices"]:
+                if runner != h:
+                    continue
+                apply_until(a)
+                pts = [a] + sorted({e[0] for e in evs if a < e[0] < b})
+                for k, t in enumerate(pts):
+                    apply_until(t)
+                    seen_run = True
+                    hp = prio.get(h, rp)
+                    tp = prio.get(tgt)
+                    if hp is None or tp is None:
+                        boost_unknown = True
+                    elif hp >= tp:
+                        boosted = True
+            if boosted:
+                boost = "boosted"
+            elif seen_run and not boost_unknown:
+                boost = "unboosted"
         wt = Wait(
             trace.to_us(w["block"] - t0), w["block"], total, blocked, tounlock, disp,
             {k: trace.to_us(c) for k, c in w["others"].items()},
@@ -259,6 +301,9 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
         wt.holder_known_state = known
         wt.uncertain = uncertain
         wt.foreign_unlock = w.get("foreign_unlock", 0)
+        wt.unknown_us = trace.to_us(unknown_cyc)
+        wt.slices = drawn
+        wt.boost = boost
         wt.unlock_in_block = unlock_in
         waits.append(wt)
         w = None
@@ -275,6 +320,8 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                 problems.append(f"THREAD event {ev.name} at trace line {ev.line_no} has a missing or damaged pid or tid")
                 continue
             state_of[(epid, etid)] = ev.name
+            if (epid, etid) == (pid, tid) and ev.name not in ("THREADY", "THRUNNING", "THCREATE"):
+                target_block_events.append(ev.cycles)
             if ev.int_param("priority") is not None:
                 prio_last[(epid, etid)] = ev.int_param("priority")
             mine = (epid, etid) == (pid, tid)
@@ -454,19 +501,21 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
         r = trace.to_us(c["end_cycles"] - c["start_cycles"]) + c["late_us"]
         c["response_us"] = r
         resp.values_us.append(r)
-    # cycles that started without sleeping: the previous cycle ended at or after this
-    # cycle's intended release (start marker minus the start lateness in d1), or the
-    # start lateness is one period or more. Only cycles with a known lateness count.
+    # cycles that started without sleeping: the target entered no blocked state (for example
+    # THNANOSLEEP) between the previous cycle start marker and this one. Counted from the
+    # thread states, not from the start lateness.
     nosleep = 0
     nosleep_known = 0
-    prev_end = None
+    prev_start = None
+    bi = 0
+    blocks = sorted(target_block_events)
     for c in cycles_rec:
-        if c["late_us"] is not None:
-            intended = c["start_cycles"] - c["late_us"] * trace.cycles_per_sec / 1_000_000.0
+        st = c["start_cycles"]
+        if prev_start is not None:
             nosleep_known += 1
-            if (prev_end is not None and intended is not None and prev_end >= intended) or c["late_us"] >= period_us:
+            if not any(prev_start < b <= st for b in blocks):
                 nosleep += 1
-        prev_end = c.get("end_cycles", prev_end)
+        prev_start = st
     span = trace.to_us(trace.events[-1].cycles - t0) if trace.events else 0.0
     m = Metrics(
         _thread_key(trace, pid, tid), wake, late, jitter, elapsed, mblocked, post, waits,

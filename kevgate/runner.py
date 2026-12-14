@@ -45,8 +45,12 @@ def _git_info() -> dict:
         c = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10)
         if c.returncode == 0:
             info["git_commit"] = c.stdout.strip()
-            st = subprocess.run(["git", "-C", root, "status", "--porcelain"], capture_output=True, text=True, timeout=10)
+            # untracked files (such as earlier run folders) do not count; modified tracked files do
+            st = subprocess.run(["git", "-C", root, "status", "--porcelain", "--untracked-files=no"],
+                                capture_output=True, text=True, timeout=10)
             info["git_dirty"] = bool(st.stdout.strip()) if st.returncode == 0 else None
+            if st.returncode == 0:
+                info["git_modified_tracked"] = [ln[3:] for ln in st.stdout.splitlines() if ln.strip()]
     except (OSError, subprocess.TimeoutExpired):
         pass
     return info
@@ -88,6 +92,22 @@ def _sha(path) -> str:
     return h.hexdigest()
 
 
+def _write_error(out, name, msg, log) -> None:
+    """Write the same JSON, JUnit and HTML reports for a build, deploy or capture failure."""
+    from . import report
+    d = {"result": "INVALID", "pass": False, "invalid": [f"run did not complete: {msg}"],
+         "failed_step": log[-1] if log else None}
+    try:
+        with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(d, indent=2) + "\n")
+        with open(os.path.join(out, f"{name}.xml"), "w", encoding="utf-8") as fh:
+            fh.write(report.junit(d))
+        with open(os.path.join(out, f"{name}.html"), "w", encoding="utf-8") as fh:
+            fh.write(report.html_invalid(d, f"kevgate: {name}"))
+    except OSError:
+        pass
+
+
 def cmd_run(a) -> int:
     from .budget import ConfigError, load_budget
     from .cli import run_check, _exit
@@ -110,6 +130,7 @@ def cmd_run(a) -> int:
     run_id = f"{stamp}-{uuid.uuid4().hex[:6]}"
     name = "clean" if a.fault == "none" else a.fault
     out = os.path.join(a.out, f"{name}-{run_id}")
+    git_before = _git_info()   # read before this run creates any output
     os.makedirs(out, exist_ok=False)
     log: list = []
     opts = []
@@ -123,7 +144,11 @@ def cmd_run(a) -> int:
                 "timer": a.timer, "budget": os.path.abspath(a.budget), "budget_sha256": _sha(a.budget),
                 "remote_dir": rdir, "remote_out": rout, "remote_kev": remote_kev, "steps": log,
                 "ssh_options": list(a.ssh_opt)}
-    manifest.update(_git_info())
+    manifest.update(git_before)
+    manifest["analysis_sha256"] = {f: _sha(os.path.join(HERE, f)) for f in sorted(os.listdir(HERE)) if f.endswith(".py")}
+    cap = os.path.join(TARGET_SRC, "capture.sh")
+    if os.path.isfile(cap):
+        manifest["capture_script_sha256"] = _sha(cap)
     rc = 2
     deployed = False
     try:
@@ -203,10 +228,12 @@ def cmd_run(a) -> int:
     except RunError as exc:
         print(f"kevgate run: {exc}", file=sys.stderr)
         manifest["result"] = f"ERROR: {exc}"
+        _write_error(out, name, str(exc), log)
         rc = 2
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
         print(f"kevgate run: step failed: {exc}", file=sys.stderr)
         manifest["result"] = f"ERROR: {exc}"
+        _write_error(out, name, str(exc), log)
         rc = 2
     finally:
         if deployed and not a.keep_remote:

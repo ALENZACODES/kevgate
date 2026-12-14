@@ -1,4 +1,5 @@
-# Optional strict deadline profile. Same target and limits as rtbench.toml, plus a deadline check:
+# Strict deadline profile: a separate deadline-focused profile. It keeps the earlier
+# p99 wake check and has no priority inversion or holder boost checks. It adds a deadline check:
 # a cycle whose start lateness is at least deadline_us counts as a deadline miss.
 [target]
 process = "rtbench"

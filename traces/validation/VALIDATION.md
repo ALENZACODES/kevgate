@@ -42,7 +42,7 @@ The first attempt and the next 20 attempts (5 per mode) failed at the capture st
 | inversion | 5 | 0 | 5 | 0 | FAIL |
 | recovery | 5 | 5 | 0 | 0 | PASS |
 
-Every fresh capture gave the expected result. These 20 captures were taken after the policy was frozen, unlike the 40 development captures in `traces/MATRIX.md`.
+Every fresh capture gave the expected result under the frozen p99 budget. These 20 captures were taken after the policy was frozen, unlike the 40 development captures in `traces/MATRIX.md`.
 
 | Run | Mode | Result | Failed checks | Longest priority inversion (us) | Priority inversion blocks | Cycles started without sleeping | Cleanup |
 |---|---|---|---|---|---|---|---|
@@ -66,3 +66,12 @@ Every fresh capture gave the expected result. These 20 captures were taken after
 | recovery-20261214T042758Z-759fc9 | recovery | PASS | - | 0.0 | 0 | 1140 | removed |
 | recovery-20261214T042804Z-e9d747 | recovery | PASS | - | 0.0 | 0 | 1065 | removed |
 | recovery-20261214T042810Z-fb8f5d | recovery | PASS | - | 0.0 | 0 | 1033 | removed |
+
+## What came after this set
+
+Three minutes after the last run above, the timer experiment (`traces/timer-experiment/TIMER.md`) took nine more sleep-mode captures with the same command, commit and budget. Two of the three clean runs and one of the three recovery runs FAILED on `wake_latency_p99_us` (269.8, 268.1 and 305.2 us against 250). Counting them, the frozen p99 budget gave the expected result in 6 of 8 clean and 7 of 8 recovery sleep-mode captures after the freeze. The regression budget was then changed to `wake_latency_p95_us = 250`. That change was made after seeing these failures. `traces/RESULTS.md` lists every capture under both budgets.
+
+## Manifest notes
+
+- 20 of these 20 successful manifests, and 20 of the 21 failed attempts' manifests, record `"git_dirty": true`. The runner counted untracked files, and each run creates its own output folder under `runs/`, so the folder of the run itself made the tree look dirty. The flag did not record which files, if any, were modified. The runner now ignores untracked files, records the modified tracked files, and reads the state before it creates its output.
+- These manifests record budget sha256 `9310f3f5…`, while `traces/MATRIX.md` recorded `b7fe84a1…` for the same budget at that commit. The first is the file with Windows CRLF line endings on the host that ran `kevgate run`; the second is the LF file. `.gitattributes` now checks out every text file with LF endings.

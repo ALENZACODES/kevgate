@@ -11,3 +11,4 @@ lateness_in_d1 = false
 period_us = 1000
 wake_latency_p99_us = 250
 mutex_block_max_us = 400
+min_wake_samples = 50   # 74 wakeups are recorded for this thread; fewer cannot support a p99

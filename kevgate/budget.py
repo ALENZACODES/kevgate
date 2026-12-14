@@ -10,6 +10,7 @@ from .metrics import IDLE, Metrics
 
 CHECKS = [
     # budget key, metric label, getter
+    ("wake_latency_p95_us", "wake latency p95", lambda m: m.wake_latency.stats()["p95_us"]),
     ("wake_latency_p99_us", "wake latency p99", lambda m: m.wake_latency.stats()["p99_us"]),
     ("wake_latency_max_us", "wake latency max", lambda m: m.wake_latency.stats()["max_us"]),
     ("start_lateness_p99_us", "cycle start lateness p99", lambda m: m.start_lateness.stats()["p99_us"]),
@@ -165,7 +166,8 @@ def unboosted_blocks(m: Metrics) -> int:
     tp = m.target_priority
     if tp is None or not m.priorities_known:
         return 0
-    return sum(1 for w in m.mutex_waits if w.holder is not None and not any(p >= tp for p in w.holder_prios))
+    # judged against the target priority in force while the holder ran (metrics sets Wait.boost)
+    return sum(1 for w in m.mutex_waits if w.holder is not None and getattr(w, "boost", None) == "unboosted")
 
 
 def _split(key: str) -> tuple[int, int]:

@@ -135,8 +135,8 @@ def text(d: dict) -> str:
                  f"mutex waits {d['mutex_waits']}")
     if d.get("cycles_with_known_lateness"):
         lines.append(f"  cycles started without sleeping {d.get('cycles_started_without_sleeping', 0)} of "
-                     f"{d['cycles_with_known_lateness']} (previous cycle ended at or after the intended release, "
-                     "or start lateness of one period or more)")
+                     f"{d['cycles_with_known_lateness']} (the target entered no blocked "
+                     "state between the previous cycle start and this one, from the thread states)")
     if d["mutex_waits"]:
         lines.append(f"  mutex {', '.join(d['mutex_addresses']) or 'address not seen'}, "
                      f"unlock call issued by {', '.join(d['mutex_holders']) or 'unknown'} (ownership inferred)")
@@ -174,7 +174,9 @@ def text(d: dict) -> str:
         who = ", ".join(f"{w['thread']} ran {w['us']:.0f} us" +
                         (f" at priority {'/'.join(map(str, w['priorities']))}" if w['priorities'] else "")
                         for w in inv["ran_meanwhile"][:3])
-        tag = fmark if inv["kind"] == "inversion" else "note"
+        tag = "note"
+        if inv["kind"] == "inversion" and pv is not None and inv["inversion_us"] > pv["limit"]:
+            tag = "FAIL"
         inv_txt = f", inversion time {inv['inversion_us']:.0f} us" if inv["kind"] == "inversion" else ""
         lines.append(f"  [{tag}] {kind} at {inv['at_us'] / 1000:.2f} ms (trace line {inv['trace_line']}): "
                      f"blocked {inv['wait_us']:.0f} us on mutex {inv['mutex']} whose unlock call came from "
@@ -182,6 +184,8 @@ def text(d: dict) -> str:
     if len(d["inversion_candidates"]) > 5:
         lines.append(f"  ... and {len(d['inversion_candidates']) - 5} more")
     lines.append("")
+    for pf in d.get("proven_failures", []):
+        lines.append(f"  [FAIL] {pf}")
     lines.append("RESULT: PASS" if d["pass"] else "RESULT: FAIL")
     return "\n".join(wrap(l) for l in lines)
 
@@ -201,11 +205,10 @@ def junit(d: dict, suite: str = "kevgate") -> str:
         body = "" if v["pass"] else (
             f"<failure message={quoteattr(f'{v['check']} {v['measured']} over limit {v['limit']}')}/>")
         cases.append(f'  <testcase classname="kevgate" name={quoteattr(v["check"])}>{body}</testcase>')
-    inv = d["inversion_candidates"]
-    # findings are diagnostic; only the budget checks decide the result
-    body = ""
-    cases.append(f'  <testcase classname="kevgate" name="priority_inversion">{body}</testcase>')
-    fails = sum(1 for v in d["verdicts"] if not v["pass"])
+    for i, pf in enumerate(d.get("proven_failures", [])):
+        cases.append(f'  <testcase classname="kevgate" name="proven_failure_{i + 1}">'
+                     f'<failure message={quoteattr(pf)}/></testcase>')
+    fails = sum(1 for v in d["verdicts"] if not v["pass"]) + len(d.get("proven_failures", []))
     return (f'<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name={quoteattr(suite)} '
             f'tests="{len(cases)}" failures="{fails}" errors="0">\n' + "\n".join(cases) + "\n</testsuite>\n")
 
@@ -259,26 +262,28 @@ def _pick_window(metrics, d, budget):
     """Window from the failing check: mutex finding or mutex limit -> longest block; otherwise the worst wakeup area."""
     failed = {v["check"] for v in d.get("verdicts", []) if not v["pass"]}
     waits = [w for w in metrics.mutex_waits if w.blocked_us is not None]
-    if failed & {"wake_latency_p99_us", "wake_latency_max_us"} and not (
-            d.get("inversion_candidates") or "mutex_block_max_us" in failed):
-        waits = []
-    if waits and (d.get("inversion_candidates") or "mutex_block_max_us" in failed or
-                  not (failed & {"wake_latency_p99_us", "wake_latency_max_us"})):
+    wake_failed = bool(failed & {"wake_latency_p99_us", "wake_latency_p95_us", "wake_latency_max_us"})
+    if "priority_inversion_max_us" in failed and any(w.inversion_us > 0 for w in waits):
+        w = max(waits, key=lambda x: x.inversion_us)
+        return (w.start_us - 300, w.start_us + max(w.total_us, w.blocked_us) + 300, w,
+                "mutex block with the longest priority inversion")
+    if waits and ("mutex_block_max_us" in failed or "unboosted_blocks_max" in failed or
+                  (d.get("inversion_candidates") and not wake_failed)):
         w = max(waits, key=lambda x: x.blocked_us)
         return (w.start_us - 300, w.start_us + max(w.total_us, w.blocked_us) + 300, w,
                 "longest mutex block")
-    if metrics.cycles:
+    if wake_failed or not metrics.cycles:
         # centre on the cycle with the largest start lateness
         c = max(metrics.cycles, key=lambda c: c["late_us"] or 0)
-        if failed & {"wake_latency_p99_us", "wake_latency_max_us"}:
-            wt = getattr(metrics.wake_latency, "times", None) or []
-            if wt and metrics.wake_latency.values_us:
-                i = max(range(len(metrics.wake_latency.values_us)), key=lambda k: metrics.wake_latency.values_us[k])
-                r, run = wt[i]
-                return (r - 1200, run + 1500, None,
-                        f"longest wakeup ({metrics.wake_latency.values_us[i]:.0f} us, "
-                        f"ready at {r / 1000:.2f} ms, running at {run / 1000:.2f} ms)")
-            return (c["start_us"] - 1200, c["start_us"] + 1500, None, "wake latency failure, around the cycle with the largest start lateness")
+        wt = getattr(metrics.wake_latency, "times", None) or []
+        if wt and metrics.wake_latency.values_us:
+            i = max(range(len(metrics.wake_latency.values_us)), key=lambda k: metrics.wake_latency.values_us[k])
+            r, run = wt[i]
+            return (r - 1200, run + 1500, None,
+                    f"longest wakeup ({metrics.wake_latency.values_us[i]:.0f} us, "
+                    f"ready at {r / 1000:.2f} ms, running at {run / 1000:.2f} ms)")
+        if not metrics.cycles:
+            return (0, 2500, None, "start of trace")
         return (c["start_us"] - 1200, c["start_us"] + 1500, None, "cycle with the largest start lateness")
     return (0, 2500, None, "start of trace")
 
@@ -330,6 +335,22 @@ def _timeline_svg(metrics, d, budget, pid: int, tid: int, holder_tid, width: int
         if a <= c["start_us"] <= b:
             xx = x(c["start_us"])
             out.append(f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="18" y2="{24 + rh * len(rows)}" stroke="{GREY}" stroke-dasharray="3 3"/>')
+    if w is not None and getattr(w, "slices", None):
+        hkey = " ".join((w.holder or "").split()[:1])
+        hidx = next((i for i, (p, t, _) in enumerate(rows) if f"{p}/{t}" == hkey), None)
+        for s0, e0, runner, _n, hready, inv in w.slices:
+            if e0 <= a or s0 >= b:
+                continue
+            x1, x2 = x(max(s0, a)), x(min(e0, b))
+            if hready and hidx is not None:
+                yh = 24 + hidx * rh
+                out.append(f'<rect class="holder-ready" x="{x1:.1f}" y="{yh + 18:.1f}" width="{max(x2 - x1, 0.6):.1f}" height="4" fill="{NAVY}" opacity="0.45"/>')
+            if inv:
+                out.append(f'<rect class="inversion" x="{x1:.1f}" y="22" width="{max(x2 - x1, 0.6):.1f}" height="{rh * len(rows)}" fill="{RED}" opacity="0.22"/>')
+        legend = "pale red band: priority inversion time"
+        if hidx is not None:
+            legend += "; blue bar under the lock holder row: holder ready but not running"
+        out.append(f'<text x="4" y="{height - 8}" font-size="10" fill="#555">{legend}</text>')
     out.append(f'<text x="230" y="14" font-size="11" fill="#555">{a / 1000:.3f} ms</text>')
     out.append(f'<text x="{width - 90}" y="14" font-size="11" fill="#555">{b / 1000:.3f} ms</text>')
     out.append("</svg>")
@@ -357,6 +378,8 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
     lim = budget["budget"]
     res = d.get("result", "PASS" if d["pass"] else "FAIL")
     ok = res == "PASS"
+    resp_lim = lim.get("deadline_us", lim.get("period_us"))
+    resp_lbl = "the deadline" if "deadline_us" in lim else "one period"
     rows = "".join(
         f"<tr><td>{html.escape(v['check'])}</td><td>{v['measured']:.1f}</td><td>{v['limit']:.1f}</td>"
         f"<td class=\"{'pass' if v['pass'] else 'fail'}\">{'PASS' if v['pass'] else 'FAIL'}</td></tr>"
@@ -407,8 +430,8 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
                  f"<tr><td>cycles finished more than one period after the intended release</td>"
                  f"<td>{d['cycles_finished_after_period']}</td></tr>")
     heading = "Priority inversions" if d.get("inversion_mode") == "priority" else "Priority inversion candidates"
-    wake_lim = lim.get("wake_latency_max_us", lim.get("wake_latency_p99_us"))
-    wake_lbl = "max" if "wake_latency_max_us" in lim else "p99"
+    wake_lim = lim.get("wake_latency_max_us", lim.get("wake_latency_p99_us", lim.get("wake_latency_p95_us")))
+    wake_lbl = "max" if "wake_latency_max_us" in lim else ("p99" if "wake_latency_p99_us" in lim else "p95")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="author" content="John Khan"><title>{html.escape(title)}</title>
 <style>{_CSS}</style></head><body>
@@ -428,8 +451,8 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
 {_bar_svg(metrics.wake_latency.values_us, wake_lim, limit_kind=wake_lbl)}
 <h2>Cycle start lateness per cycle (us), dashed line is one period</h2>
 {_bar_svg(metrics.start_lateness.values_us, lim.get('period_us'), limit_kind="one period")}
-<h2>Response time per cycle, intended release to cycle end (us), dashed line is one period</h2>
-{_bar_svg([c['response_us'] for c in metrics.cycles if c.get('response_us') is not None], lim.get('period_us'), limit_kind="one period")}
+<h2>Response time per cycle, intended release to cycle end (us), dashed line is {resp_lbl}</h2>
+{_bar_svg([c['response_us'] for c in metrics.cycles if c.get('response_us') is not None], resp_lim, limit_kind=resp_lbl)}
 <h2>{heading}</h2><p>{html.escape(d.get("inversion_policy", ""))}. Findings are sorted by inversion time, longest first.</p><ul>{inv}</ul>
 </body></html>
 """

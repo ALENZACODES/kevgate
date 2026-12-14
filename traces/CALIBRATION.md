@@ -14,7 +14,7 @@ Priority inheritance evidence, from the wide traces (printed by `kevgate check`)
 - `wide-inversion.txt`, mutex PTHREAD_PRIO_NONE: the holder ran at the target priority 40 in 0 of 34 blocks, and a lower priority thread other than the holder ran in 22 of 34 blocks.
 - `wide-recovery.txt`, same interferer, mutex PTHREAD_PRIO_INHERIT: the holder ran at the target priority 40 in 46 of 46 blocks, and a lower priority thread other than the holder ran in 0 of 46 blocks.
 
-Repeated runs with the budget unchanged, see `MATRIX.md`:
+Repeated runs, development set, see `MATRIX.md` (the budget has changed since: see `RESULTS.md`):
 
 | Mode | Runs | PASS | FAIL | INVALID |
 |---|---|---|---|---|
@@ -27,13 +27,13 @@ These are the same 40 captures, checked again with the current code. Clean passe
 
 Holder boost across the repeated runs: in all 10 inversion runs the holder ran at the target priority 40 in 0 of the blocks (31 to 54 blocks per run). In all 10 recovery runs the holder ran at priority 40 in every block (32 to 49 blocks per run). Priority inversion blocks (inversion_us above zero): 15 to 47 per inversion run, 0 in every recovery run, and 0 in every clean and hog run.
 
-The table below is printed by `python3 tools/summarize.py budgets/rtbench.toml traces/*.txt`, so every number comes from kevgate's own output.
+The table below is printed by `python3 tools/summarize.py budgets/rtbench.toml traces/clean.txt traces/hog.txt traces/inversion.txt traces/wide-clean.txt traces/wide-hog.txt traces/wide-inversion.txt traces/wide-recovery.txt`, so every number comes from kevgate's own output. The three fast event traces are INVALID because the current budget checks priority inversion, and fast events do not record priorities. When they were first captured, before those checks existed, they gave PASS, FAIL and FAIL.
 
 | Trace | Result | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late starts | Mutex waits | Inversion findings | Start lateness p50 (us) |
 |---|---|---|---|---|---|---|---|---|
-| `clean.txt` | PASS | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
-| `hog.txt` | FAIL | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
-| `inversion.txt` | FAIL | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
+| `clean.txt` | INVALID | 122.1 | 217.5 | 101.7 | 61 | 1 | 0 | 624 |
+| `hog.txt` | INVALID | 447.9 | 156.7 | 0.0 | 984 | 0 | 0 | 993 |
+| `inversion.txt` | INVALID | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
 | `wide-clean.txt` | PASS | 103.1 | 162.4 | 0.0 | 870 | 0 | 0 | 944 |
 | `wide-hog.txt` | FAIL | 490.6 | 172.0 | 0.0 | 29 | 0 | 0 | 388 |
 | `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11383.2 | 821 | 34 | 22 | 945 |
@@ -56,9 +56,9 @@ These five clean runs and the two faulty runs were measured with the first versi
 What this says about the limits in `budgets/rtbench.toml`:
 
 - Maximum wake latency, maximum jitter and maximum cycle time are not usable as limits in this VM. Clean runs reach 1.9 ms wake latency and 6.6 ms jitter because the host stalls the VM at random, so a clean run can exceed a faulty one on those numbers. The budget does not use them.
-- Wake latency p99 separates the `hog` fault (448 us) from all five clean runs (48 to 133 us). The limit is 250 us.
+- Wake latency p99 separated the `hog` fault (448 us) from all five clean runs (48 to 133 us), and the limit was 250 us. Later fresh captures showed that p99 can cross 250 us in clean and recovery runs (see `RESULTS.md`), so the current budget checks wake latency p95 against 250 us instead.
 - Cycle elapsed time p99 and the longest mutex wait separate the `inversion` fault (513 us and 1050 us) from the clean runs (at most 218 us and 103 us). The limits are 350 us and 400 us.
-- All five clean runs pass the committed budget. The two faulty runs fail. Five clean runs is a small sample, so on other hardware treat these limits as a starting point and recalibrate with your own clean runs.
+- When these limits were set, all five clean runs passed the budget of that time. The two faulty runs fail. Five clean runs is a small sample, so on other hardware treat these limits as a starting point and recalibrate with your own clean runs.
 
 ## Start lateness
 

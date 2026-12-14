@@ -198,7 +198,8 @@ class ValidationTests(Helper):
 
     def test_budget_without_verdict_checks(self):
         s = open(REAL_BUDGET).read()
-        for k in ("wake_latency_p99_us", "elapsed_p99_us", "mutex_block_max_us", "cycle_gaps_max"):
+        for k in ("wake_latency_p99_us", "wake_latency_p95_us", "elapsed_p99_us", "mutex_block_max_us",
+                  "cycle_gaps_max", "priority_inversion_max_us", "unboosted_blocks_max"):
             s = "\n".join(l for l in s.splitlines() if not l.startswith(k))
         self.assertEqual(self.result(os.path.join(TRACES, "hog.txt"), self.write("b.toml", s)), ("INVALID", 2))
 

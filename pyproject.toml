@@ -15,3 +15,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["kevgate"]
+
+# kevgate run builds target/rtbench.c and deploys target/capture.sh from a checkout of this
+# repository. The installed package contains only the Python modules, so `kevgate run`
+# needs the repository checkout. `kevgate check` works from the installed package.

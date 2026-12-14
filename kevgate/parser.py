@@ -62,6 +62,7 @@ class Trace:
     buffer_sequences: list = field(default_factory=list)
     has_priorities: bool = False
     backsteps: int = 0
+    malformed: list = field(default_factory=list)
 
     @property
     def synthetic(self) -> bool:
@@ -127,6 +128,7 @@ def parse_text(text: str) -> Trace:
     names: dict = {}
     tnames: dict = {}
     cpus: set = set()
+    malformed: list = []
     seqs: list = []
     prio = False
     backsteps = 0
@@ -160,15 +162,23 @@ def parse_text(text: str) -> Trace:
             name, params = _split_rest(cls, m.group("rest"))
             if cls == "CONTROL" and name == "TIME":
                 try:
+                    if "msb" not in params:
+                        raise ValueError
                     msb = int(params.get("msb", "0").rstrip(","), 16)
                 except ValueError:
-                    pass
+                    malformed.append(f"CONTROL TIME record at line {no} has a missing or malformed msb")
             if cls == "CONTROL" and name == "BUFFER":
                 sm = SEQ_RE.search(m.group("rest"))
                 if sm:
                     seqs.append(int(sm.group(1)))
+                else:
+                    malformed.append(f"CONTROL BUFFER record at line {no} has no sequence number")
             if cls == "THREAD" and "priority" in params:
                 prio = True
+                try:
+                    int(str(params["priority"]).rstrip(","), 0)
+                except ValueError:
+                    malformed.append(f"THREAD event at line {no} has a malformed priority {params['priority']!r}")
             last_lsb = lsb
             cpu = int(m.group("cpu"))
             cpus.add(cpu)
@@ -211,6 +221,7 @@ def parse_text(text: str) -> Trace:
     if cps <= 0:
         raise ValueError("trace header has no TRACE_CYCLES_PER_SEC, is this traceprinter output?")
     tr = Trace(header, events, cps, names, unparsed, tnames, cpus, seqs, prio)
+    tr.malformed = malformed
     tr.backsteps = backsteps
     return tr
 

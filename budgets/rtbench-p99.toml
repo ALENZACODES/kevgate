@@ -1,0 +1,29 @@
+# Timing budget for the rtbench control loop (1 kHz, SCHED_FIFO priority 40).
+#
+# Calibrated on real traces from QNX SDP 8.0 running as a VirtualBox VM
+# (see traces/CALIBRATION.md). A VM on a busy Windows host has random stalls of
+# several milliseconds, so max-latency and max-jitter limits cannot separate a
+# fault from host noise there. The limits below are on the percentiles and on
+# the mutex wait, which did separate the seeded faults from five clean runs.
+# On real hardware, tighten them.
+[target]
+process = "rtbench"
+tid = 2              # the periodic control thread
+lock_holder_tid = 3  # the low priority logger that shares the mutex
+
+[events]
+cycle_start = 100    # USREVENT id emitted at the top of each cycle, d0 = cycle number
+cycle_end = 101      # USREVENT id emitted when the cycle work is done
+lateness_in_d1 = true # rtbench writes the start lateness in us into d1 of the cycle start marker
+
+[budget]
+period_us = 1000
+wake_latency_p99_us = 250
+elapsed_p99_us = 350
+mutex_block_max_us = 400
+# jitter_max_us is not used as a limit: the VM timer makes it noisy (see traces/CALIBRATION.md)
+cycle_gaps_max = 0
+expected_cycles = 2000  # rtbench runs 2,000 cycles; fewer complete cycles means an incomplete capture
+min_wake_samples = 500  # a trace with too few wakeups cannot support a p99
+priority_inversion_max_us = 50   # wide traces: longest inversion time allowed
+unboosted_blocks_max = 0        # wide traces: blocks where the holder never ran at or above the target priority

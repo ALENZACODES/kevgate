@@ -63,7 +63,9 @@ def _ids(trace, budget):
         return (0, 0)
 
 
-def validate(trace, metrics, budget) -> list:
+def validate(trace, metrics, budget, problems_fail: list | None = None) -> list:
+    if problems_fail is None:
+        problems_fail = []
     problems = list(dict.fromkeys(metrics.problems))
     dmg = [p for p in metrics.problems if "damaged pid or tid" in p]
     if dmg:
@@ -82,6 +84,11 @@ def validate(trace, metrics, budget) -> list:
         declared = 1
     if declared < 1:
         problems.append(f"trace header declares {declared} CPUs")
+    odd_cpus = sorted(c for c in trace.cpus if c >= max(declared, 1))
+    if odd_cpus and not (len(trace.cpus) > 1 or declared > 1):
+        problems.append(f"events use CPU {odd_cpus[0]}, which the header ({declared} CPU) does not have")
+    for msg in getattr(trace, "malformed", [])[:3]:
+        problems.append(msg)
     if len(trace.cpus) > 1 or declared > 1:
         problems.append(f"trace has {max(len(trace.cpus), declared)} CPUs (header says {declared}, "
                         f"{len(trace.cpus)} seen); kevgate is validated for one CPU only")
@@ -122,6 +129,44 @@ def validate(trace, metrics, budget) -> list:
     if outside:
         problems.append(f"{len(outside)} matched mutex unlocks happened after the target was READY "
                         f"(first at trace line {outside[0].line_no})")
+    lim = budget["budget"]
+    wide = metrics.priorities_known and metrics.target_priority is not None
+    if wide and any(k in lim for k in ("priority_inversion_max_us", "unboosted_blocks_max")):
+        longest = max((w.inversion_us for w in metrics.mutex_waits), default=0.0)
+        pim = lim.get("priority_inversion_max_us")
+        if "priority_inversion_max_us" in lim:
+            bad = [w for w in metrics.mutex_waits if w.unknown_us > 0 or getattr(w, "uncertain", False)]
+            if bad and not longest > float(pim):
+                problems.append(f"{len(bad)} mutex blocks have missing holder state or priority evidence, so the "
+                                f"longest priority inversion ({longest:.1f} us) is only a lower bound and could be "
+                                f"over the {float(pim):g} us limit (first at trace line {bad[0].line_no})")
+        if "unboosted_blocks_max" in lim:
+            unk = [w for w in metrics.mutex_waits if w.holder is not None and getattr(w, "boost", "unknown") == "unknown"]
+            confirmed = sum(1 for w in metrics.mutex_waits if w.holder is not None and w.boost == "unboosted")
+            if unk and not confirmed > float(lim["unboosted_blocks_max"]):
+                problems.append(f"{len(unk)} mutex blocks have no priority evidence for the holder boost check "
+                                f"(first at trace line {unk[0].line_no})")
+        opened = [w for w in metrics.mutex_waits if w.blocked_us is None]
+        if metrics.unfinished_waits and "mutex_block_max_us" not in lim:
+            ow = metrics.open_wait_us or 0.0
+            pim_ok = "priority_inversion_max_us" not in lim or not ow > float(lim["priority_inversion_max_us"])
+            if pim_ok:
+                problems.append(f"a mutex wait is still open at the end of the trace ({ow:.1f} us so far), and the "
+                                "budget has no mutex_block_max_us to bound it")
+    if "jitter_max_us" in lim and metrics.jitter.stats()["count"] == 0:
+        problems.append("fewer than two cycle starts, so period jitter cannot be measured")
+    dl = lim.get("deadline_us")
+    if dl is not None and "completion_misses_max" in lim and lateness_enabled(budget):
+        last_ev = trace.events[-1].cycles if trace.events else 0
+        for c in metrics.cycles:
+            if "end_cycles" in c or c.get("late_us") is None:
+                continue
+            so_far = trace.to_us(last_ev - c["start_cycles"]) + c["late_us"]
+            if so_far > float(dl):
+                from .budget import Verdict
+                problems_fail.append(f"cycle {c['seq']} has no end marker and its response time is already "
+                                     f"{so_far:.1f} us, over the {float(dl):g} us deadline")
+                break
     unresolved = [w for w in metrics.mutex_waits if not w.resolved and w.unlock_in_block]
     if unresolved:
         problems.append(f"{len(unresolved)} mutex waits could not be matched to a mutex address and unlock "
@@ -144,7 +189,8 @@ def run_check(trace_path, budget):
     over = [c["response_us"] - dl for c in metrics.cycles if c.get("response_us") is not None and dl is not None
             and c["response_us"] > dl]
     metrics.max_overrun_us = max(over) if over else 0.0
-    problems = validate(trace, metrics, budget)
+    proven_fail: list = []
+    problems = validate(trace, metrics, budget, proven_fail)
     verdicts = evaluate(metrics, budget)
     inv, mode = inversion_findings(metrics, budget)
     d = report.as_dict(metrics, verdicts, inv, trace)
@@ -167,7 +213,11 @@ def run_check(trace_path, budget):
     d["deadline_misses"] = metrics.deadline_misses
     d["cycles_started_without_sleeping"] = getattr(metrics, "no_sleep_cycles", 0)
     d["cycles_with_known_lateness"] = getattr(metrics, "no_sleep_known", 0)
-    if problems:
+    if proven_fail and not problems:
+        d["pass"] = False
+        d["result"] = "FAIL"
+        d["proven_failures"] = proven_fail
+    elif problems:
         d["pass"] = False
         d["result"] = "INVALID"
     else:
