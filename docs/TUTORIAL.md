@@ -75,7 +75,7 @@ echo $?
 Shortened to the result lines:
 
 ```
-  priority inheritance: the holder ran at the target priority 40 in 0 of 34 blocks; a lower
+  priority inheritance: the holder was boosted to the target priority in 0 of 34 blocks; a lower
       priority thread other than the holder ran in 22 of 34 blocks
 ...
   [PASS] wake_latency_p95_us      measured      43.2  limit     250.0
@@ -102,7 +102,7 @@ echo $?
 ```
 
 ```
-  priority inheritance: the holder ran at the target priority 40 in 46 of 46 blocks; a lower
+  priority inheritance: the holder was boosted to the target priority in 46 of 46 blocks; a lower
       priority thread other than the holder ran in 0 of 46 blocks
 ...
   [PASS] wake_latency_p95_us      measured      46.5  limit     250.0

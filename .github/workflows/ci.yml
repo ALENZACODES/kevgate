@@ -35,7 +35,7 @@ jobs:
       - name: Real QNX 8.0 traces, wide events, recovery run must pass with inheritance evidence
         run: |
           python -m kevgate check traces/wide-recovery.txt --budget budgets/rtbench.toml | tee rec.txt
-          grep -q "holder ran at the target priority 40 in 46 of 46 blocks" rec.txt
+          grep -q "the holder was boosted to the target priority in 46 of 46 blocks" rec.txt
       - name: Real QNX 8.0 traces, wide events, hog must fail with exit 1 on wake latency
         run: |
           rc=0; python -m kevgate check traces/wide-hog.txt --budget budgets/rtbench.toml > hog.txt || rc=$?
