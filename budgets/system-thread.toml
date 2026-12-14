@@ -1,0 +1,13 @@
+# A thread that has no cycle markers, here tracelogger's thread 3 in wide-clean.txt.
+# Only checks that do not need markers or start lateness are used.
+[target]
+process = "tracelogger"
+tid = 3
+
+[events]
+lateness_in_d1 = false
+
+[budget]
+period_us = 1000
+wake_latency_p99_us = 250
+mutex_block_max_us = 400

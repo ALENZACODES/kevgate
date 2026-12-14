@@ -1,0 +1,16 @@
+# Example contract from the README "A use case" section. The limits are an
+# example only; choose limits for your own system.
+[target]
+process = "rtbench"      # your process name
+tid = 2              # your loop thread
+
+[events]
+cycle_start = 100
+cycle_end = 101
+lateness_in_d1 = true   # true only if your loop writes its start lateness in us into d1
+
+[budget]
+period_us = 1000
+wake_latency_p99_us = 250
+elapsed_p99_us = 350
+mutex_block_max_us = 400

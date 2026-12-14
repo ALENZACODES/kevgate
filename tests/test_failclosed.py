@@ -35,9 +35,12 @@ class FailClosedTests(unittest.TestCase):
         return main(["check", trace, "--budget", budget])
 
     def test_real_traces_still_valid(self):
-        self.assertEqual(self.rc(os.path.join(TRACES, "clean.txt")), 0)
-        self.assertEqual(self.rc(os.path.join(TRACES, "hog.txt")), 1)
-        self.assertEqual(self.rc(os.path.join(TRACES, "inversion.txt")), 1)
+        # fast event traces have no priorities, and the budget checks priority inversion: INVALID
+        self.assertEqual(self.rc(os.path.join(TRACES, "clean.txt")), 2)
+        self.assertEqual(self.rc(os.path.join(TRACES, "hog.txt")), 2)
+        self.assertEqual(self.rc(os.path.join(TRACES, "inversion.txt")), 2)
+        self.assertEqual(self.rc(os.path.join(TRACES, "wide-clean.txt")), 0)
+        self.assertEqual(self.rc(os.path.join(TRACES, "wide-hog.txt")), 1)
 
     def test_header_only_trace(self):
         text = read("clean.txt").split("-- KERNEL EVENTS --")[0] + "-- KERNEL EVENTS -- \n"
@@ -69,6 +72,7 @@ class FailClosedTests(unittest.TestCase):
                 cut = i
         path = self.write("cut.txt", "\n".join(lines[:cut + 1]) + "\n")
         loose = open(REAL_BUDGET).read().replace("expected_cycles = 2000", "").replace("min_wake_samples = 500", "")
+        loose = "\n".join(l for l in loose.splitlines() if not l.startswith(("priority_inversion_max_us", "unboosted_blocks_max")))
         d = run_check(path, load_budget(self.write("loose.toml", loose)))[2]
         self.assertNotEqual(d["result"], "INVALID")
         self.assertTrue(any("still open" in n for n in d["edge_notes"]))

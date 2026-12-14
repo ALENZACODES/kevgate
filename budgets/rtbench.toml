@@ -25,3 +25,5 @@ mutex_block_max_us = 400
 cycle_gaps_max = 0
 expected_cycles = 2000  # rtbench runs 2,000 cycles; fewer complete cycles means an incomplete capture
 min_wake_samples = 500  # a trace with too few wakeups cannot support a p99
+priority_inversion_max_us = 50   # wide traces: longest inversion time allowed
+unboosted_blocks_max = 0        # wide traces: blocks where the holder never ran at or above the target priority

@@ -34,6 +34,24 @@ class RunError(Exception):
     pass
 
 
+class _Done(Exception):
+    """Analysis failed and artifacts were written."""
+
+
+def _git_info() -> dict:
+    root = os.path.dirname(HERE)
+    info = {"git_commit": None, "git_dirty": None}
+    try:
+        c = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10)
+        if c.returncode == 0:
+            info["git_commit"] = c.stdout.strip()
+            st = subprocess.run(["git", "-C", root, "status", "--porcelain"], capture_output=True, text=True, timeout=10)
+            info["git_dirty"] = bool(st.stdout.strip()) if st.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return info
+
+
 def add_parser(sub) -> None:
     r = sub.add_parser("run", help="build, capture on a QNX target over ssh, then check")
     r.add_argument("--target", required=True, help="ssh destination, for example root@192.168.56.101")
@@ -96,11 +114,14 @@ def cmd_run(a) -> int:
     for o in a.ssh_opt:
         opts += ["-o", o]
     remote_name = f"kevgate-{name}-{run_id}"
-    rdir, rout = a.remote_dir.rstrip("/"), a.remote_out.rstrip("/")
+    base, rout = a.remote_dir.rstrip("/"), a.remote_out.rstrip("/")
+    rdir = f"{base}/kevgate-{run_id}"   # per-run directory, so concurrent runs do not share files
     remote_kev = f"{rout}/{remote_name}.kev"
     manifest = {"run_id": run_id, "target": a.target, "fault": a.fault, "burn_us": a.burn_us,
                 "budget": os.path.abspath(a.budget), "budget_sha256": _sha(a.budget),
-                "remote_dir": rdir, "remote_kev": remote_kev, "steps": log}
+                "remote_dir": rdir, "remote_out": rout, "remote_kev": remote_kev, "steps": log,
+                "ssh_options": list(a.ssh_opt)}
+    manifest.update(_git_info())
     rc = 2
     deployed = False
     try:
@@ -120,16 +141,18 @@ def cmd_run(a) -> int:
         manifest["rtbench_source_sha256"] = _sha(os.path.join(TARGET_SRC, "rtbench.c"))
         # preflight
         _run(["ssh", *opts, a.target,
-              f"test -d {rdir} && test -d {rout} && command -v tracelogger >/dev/null && echo preflight-ok"],
+              f"test -d {base} && test -d {rout} && test -w {rout} && command -v tracelogger >/dev/null && echo preflight-ok"],
              a.timeout, log, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         # deploy
-        _run(["scp", *opts, binary, os.path.join(TARGET_SRC, "capture.sh"), f"{a.target}:{rdir}/"],
-             a.timeout, log)
+        _run(["ssh", *opts, a.target, f"mkdir -p {rdir}"], a.timeout, log)
         deployed = True
+        _run(["scp", *opts, binary, f"{a.target}:{rdir}/rtbench"], a.timeout, log)
+        _run(["scp", *opts, os.path.join(TARGET_SRC, "capture.sh"), f"{a.target}:{rdir}/capture.sh"],
+             a.timeout, log)
         _run(["ssh", *opts, a.target, f"cd {rdir} && chmod +x rtbench capture.sh"], a.timeout, log)
         # capture
         _run(["ssh", *opts, a.target,
-              f"cd {rdir} && sh ./capture.sh {a.fault} {remote_name} {int(a.burn_us)}"], a.timeout, log)
+              f"cd {rdir} && sh ./capture.sh {a.fault} {remote_name} {int(a.burn_us)} {rout}"], a.timeout, log)
         # fetch from the output directory, not the executable directory
         kev = os.path.join(out, f"{name}.kev")
         _run(["scp", *opts, f"{a.target}:{remote_kev}", kev], a.timeout, log)
@@ -140,7 +163,23 @@ def cmd_run(a) -> int:
         txt = os.path.join(out, f"{name}.txt")
         _run([tp, "-f", kev, "-o", txt], a.timeout, log)
         # one analysis feeds every report
-        trace, metrics, d = run_check(txt, budget)
+        try:
+            trace, metrics, d = run_check(txt, budget)
+        except Exception as exc:
+            from .budget import InvalidInput
+            if not isinstance(exc, (InvalidInput, ValueError, OSError)) and type(exc).__name__ != "CalledProcessError":
+                raise
+            d = {"result": "INVALID", "pass": False, "invalid": [str(exc)]}
+            with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(d, indent=2) + "\n")
+            with open(os.path.join(out, f"{name}.xml"), "w", encoding="utf-8") as fh:
+                fh.write(report.junit(d))
+            with open(os.path.join(out, f"{name}.html"), "w", encoding="utf-8") as fh:
+                fh.write(report.html_invalid(d, f"kevgate: {name}.txt"))
+            print(f"kevgate: INVALID INPUT: {exc}", file=sys.stderr)
+            manifest["result"] = "INVALID"
+            rc = 3 if type(exc).__name__ == "ConfigError" else 2
+            raise _Done()
         d["run_id"] = run_id
         with open(os.path.join(out, f"{name}.txt.out"), "w", encoding="utf-8") as fh:
             fh.write(report.text(d) + "\n")
@@ -157,6 +196,8 @@ def cmd_run(a) -> int:
                 fh.write(report.html_report(d, metrics, budget, f"kevgate: {name}.txt", trace, *_ids(trace, budget)))
         rc = _exit(d)
         manifest["result"] = d["result"]
+    except _Done:
+        pass
     except RunError as exc:
         print(f"kevgate run: {exc}", file=sys.stderr)
         manifest["result"] = f"ERROR: {exc}"
@@ -168,13 +209,19 @@ def cmd_run(a) -> int:
     finally:
         if deployed and not a.keep_remote:
             try:
-                subprocess.run(["ssh", *opts, a.target, f"rm -f {remote_kev} {rdir}/{remote_name}.kev"],
-                               timeout=a.timeout, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except (subprocess.TimeoutExpired, OSError):
-                pass
+                c = subprocess.run(["ssh", *opts, a.target,
+                                    f"rm -rf {rdir} && rm -f {remote_kev} && test ! -e {rdir} && test ! -e {remote_kev} && echo cleanup-ok"],
+                                   timeout=a.timeout, check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                manifest["cleanup"] = "removed" if "cleanup-ok" in (c.stdout or "") else f"not confirmed: {(c.stdout or '').strip()}"
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                manifest["cleanup"] = f"failed: {exc}"
+        elif deployed:
+            manifest["cleanup"] = "kept (--keep-remote)"
         manifest["exit_code"] = rc
         manifest["files"] = {f: _sha(os.path.join(out, f)) for f in sorted(os.listdir(out))
-                             if os.path.isfile(os.path.join(out, f))}
+                             if os.path.isfile(os.path.join(out, f)) and f != "manifest.json"}
+        manifest["hash_note"] = ("hashes are of the files as written. If a .kev or .txt is later stored gzipped, "
+                                 "decompress it first (gzip -dk) and then compare.")
         with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as fh:
             json.dump(manifest, fh, indent=2)
         print(f"kevgate run: outputs in {out}", file=sys.stderr)

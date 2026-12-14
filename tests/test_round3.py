@@ -43,9 +43,10 @@ class Round3Tests(unittest.TestCase):
         return os.path.join(TRACES, name)
 
     def test_committed_results_unchanged(self):
-        self.assertEqual(self.result(self.committed("clean.txt")), ("PASS", 0))
-        self.assertEqual(self.result(self.committed("hog.txt")), ("FAIL", 1))
-        self.assertEqual(self.result(self.committed("inversion.txt")), ("FAIL", 1))
+        self.assertEqual(self.result(self.committed("clean.txt")), ("INVALID", 2))
+        self.assertEqual(self.result(self.committed("hog.txt")), ("INVALID", 2))
+        self.assertEqual(self.result(self.committed("inversion.txt")), ("INVALID", 2))
+        self.assertEqual(self.result(self.committed("wide-clean.txt")), ("PASS", 0))
         self.assertEqual(self.result(self.committed("wide-recovery.txt")), ("PASS", 0))
         self.assertEqual(self.result(self.committed("wide-inversion.txt")), ("FAIL", 1))
 

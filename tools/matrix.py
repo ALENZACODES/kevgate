@@ -29,7 +29,16 @@ def main(folder, budget):
                         f"{d['mutex_blocked']['max_us']:.1f} | {len(d['inversion_candidates'])} | {inh_s} | "
                         f"{d.get('priority_inversions', 0)} | {d.get('longest_priority_inversion_us', 0):.1f} | {failed} |")
         counts[m] = (len(files), c)
-    print("# Repeated runs on the QNX 8.0 VM\n")
+    print("# Development captures: repeated runs on the QNX 8.0 VM\n")
+    print("These 40 captures are the development set: the inversion rules were changed after they were taken, "
+          "and checked on these same captures. The fresh validation set, captured with `kevgate run` after the "
+          "policy was frozen, is in `traces/validation/VALIDATION.md`.\n")
+    print("Verdict rules: in round 3 the inversion run `r3_inversion_3` passed (inversion failed 9 of 10). From "
+          "round 4 on, any priority inversion finding failed the run, even when the budget set no inversion limit. "
+          "Now the budget owns the verdict: a run fails only when a budget check fails. `budgets/rtbench.toml` "
+          "sets `priority_inversion_max_us = 50` and `unboosted_blocks_max = 0`, so `r3_inversion_3` fails through "
+          "those checks. The change from 9 of 10 to 10 of 10 inversion failures is therefore partly a change in "
+          "the verdict rule, not only in detection.\n")
     print(f"Budget: `{budget}`, unchanged between runs. Each run is a fresh capture with `capture.sh` "
           "(wide events, 2,000 cycles requested at a 1 ms period, interferer burn 2,000 us). The JSON output of every run is in "
           "`traces/matrix/`, including the runs that did not give the expected result.\n")

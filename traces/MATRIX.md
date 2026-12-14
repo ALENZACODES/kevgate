@@ -1,8 +1,12 @@
-# Repeated runs on the QNX 8.0 VM
+# Development captures: repeated runs on the QNX 8.0 VM
+
+These 40 captures are the development set: the inversion rules were changed after they were taken, and checked on these same captures. The fresh validation set, captured with `kevgate run` after the policy was frozen, is in `traces/validation/VALIDATION.md`.
+
+Verdict rules: in round 3 the inversion run `r3_inversion_3` passed (inversion failed 9 of 10). From round 4 on, any priority inversion finding failed the run, even when the budget set no inversion limit. Now the budget owns the verdict: a run fails only when a budget check fails. `budgets/rtbench.toml` sets `priority_inversion_max_us = 50` and `unboosted_blocks_max = 0`, so `r3_inversion_3` fails through those checks. The change from 9 of 10 to 10 of 10 inversion failures is therefore partly a change in the verdict rule, not only in detection.
 
 Budget: `budgets/rtbench.toml`, unchanged between runs. Each run is a fresh capture with `capture.sh` (wide events, 2,000 cycles requested at a 1 ms period, interferer burn 2,000 us). The JSON output of every run is in `traces/matrix/`, including the runs that did not give the expected result.
 
-Budget sha256: `c715d00bf0b2800865f6c060e4235263c9b0e65b813dc424d7ef652ea2bfbb1d`. Capture on the target: `./capture.sh MODE NAME 2000` (writes `/dev/shmem/NAME.kev`). Host: `traceprinter -f NAME.kev -o NAME.txt`, then `python3 tools/matrix_run.py traces/matrix budgets/rtbench.toml` and `python3 tools/matrix.py traces/matrix budgets/rtbench.toml`. The traces are committed gzipped in `traces/matrix/*.txt.gz`.
+Budget sha256: `b7fe84a1fb00ff7d29b3938f1e23e39b2804f05cbf807dc8e68f976482464b1a`. Capture on the target: `./capture.sh MODE NAME 2000` (writes `/dev/shmem/NAME.kev`). Host: `traceprinter -f NAME.kev -o NAME.txt`, then `python3 tools/matrix_run.py traces/matrix budgets/rtbench.toml` and `python3 tools/matrix.py traces/matrix budgets/rtbench.toml`. The traces are committed gzipped in `traces/matrix/*.txt.gz`.
 
 | Mode | Runs | PASS | FAIL | INVALID |
 |---|---|---|---|---|
@@ -33,16 +37,16 @@ Budget sha256: `c715d00bf0b2800865f6c060e4235263c9b0e65b813dc424d7ef652ea2bfbb1d
 | r3_hog_8 | FAIL | 445.1 | 118.5 | 0.9 | 0 | 1 of 1 | 0 | 0.0 | wake_latency_p99_us |
 | r3_hog_9 | FAIL | 446.2 | 123.3 | 0.0 | 0 | - | 0 | 0.0 | wake_latency_p99_us |
 | r3_hog_10 | FAIL | 444.7 | 120.0 | 0.0 | 0 | - | 0 | 0.0 | wake_latency_p99_us |
-| r3_inversion_1 | FAIL | 50.5 | 260.2 | 1010.0 | 36 | 0 of 46 | 36 | 908.7 | mutex_block_max_us |
-| r3_inversion_2 | FAIL | 44.9 | 379.4 | 1038.0 | 37 | 0 of 46 | 37 | 936.6 | elapsed_p99_us, mutex_block_max_us |
-| r3_inversion_3 | FAIL | 53.9 | 139.4 | 369.1 | 16 | 0 of 31 | 16 | 267.3 | - |
-| r3_inversion_4 | FAIL | 46.0 | 228.9 | 959.3 | 32 | 0 of 42 | 32 | 858.5 | mutex_block_max_us |
-| r3_inversion_5 | FAIL | 58.7 | 214.1 | 929.0 | 27 | 0 of 35 | 27 | 827.3 | mutex_block_max_us |
-| r3_inversion_6 | FAIL | 42.8 | 219.5 | 1025.9 | 34 | 0 of 44 | 34 | 923.6 | mutex_block_max_us |
-| r3_inversion_7 | FAIL | 52.8 | 262.6 | 1185.7 | 29 | 0 of 36 | 29 | 1082.5 | mutex_block_max_us |
-| r3_inversion_8 | FAIL | 48.4 | 423.4 | 1451.0 | 47 | 0 of 50 | 47 | 1348.4 | elapsed_p99_us, mutex_block_max_us |
-| r3_inversion_9 | FAIL | 47.1 | 187.1 | 814.8 | 15 | 0 of 32 | 15 | 713.9 | mutex_block_max_us |
-| r3_inversion_10 | FAIL | 50.3 | 230.2 | 980.4 | 37 | 0 of 54 | 37 | 879.4 | mutex_block_max_us |
+| r3_inversion_1 | FAIL | 50.5 | 260.2 | 1010.0 | 36 | 0 of 46 | 36 | 908.7 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_2 | FAIL | 44.9 | 379.4 | 1038.0 | 37 | 0 of 46 | 37 | 936.6 | elapsed_p99_us, mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_3 | FAIL | 53.9 | 139.4 | 369.1 | 16 | 0 of 31 | 16 | 267.3 | priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_4 | FAIL | 46.0 | 228.9 | 959.3 | 32 | 0 of 42 | 32 | 858.5 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_5 | FAIL | 58.7 | 214.1 | 929.0 | 27 | 0 of 35 | 27 | 827.3 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_6 | FAIL | 42.8 | 219.5 | 1025.9 | 34 | 0 of 44 | 34 | 923.6 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_7 | FAIL | 52.8 | 262.6 | 1185.7 | 29 | 0 of 36 | 29 | 1082.5 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_8 | FAIL | 48.4 | 423.4 | 1451.0 | 47 | 0 of 50 | 47 | 1348.4 | elapsed_p99_us, mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_9 | FAIL | 47.1 | 187.1 | 814.8 | 15 | 0 of 32 | 15 | 713.9 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
+| r3_inversion_10 | FAIL | 50.3 | 230.2 | 980.4 | 37 | 0 of 54 | 37 | 879.4 | mutex_block_max_us, priority_inversion_max_us, unboosted_blocks_max |
 | r3_recovery_1 | PASS | 51.9 | 212.9 | 112.2 | 0 | 34 of 34 | 0 | 0.0 | - |
 | r3_recovery_2 | PASS | 121.4 | 215.6 | 101.7 | 0 | 45 of 45 | 0 | 0.0 | - |
 | r3_recovery_3 | PASS | 119.1 | 215.1 | 103.2 | 0 | 47 of 47 | 0 | 0.0 | - |

@@ -14,6 +14,12 @@ from kevgate.cli import main, run_check
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REAL_BUDGET = os.path.join(ROOT, "budgets", "rtbench.toml")
+
+
+def fast_budget_text():
+    """The regression budget without the priority keys, for fast event traces."""
+    return "\n".join(l for l in open(REAL_BUDGET).read().splitlines()
+                     if not l.startswith(("priority_inversion_max_us", "unboosted_blocks_max"))) + "\n"
 TRACES = os.path.join(ROOT, "traces")
 FAKEBIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fakebin")
 
@@ -23,6 +29,8 @@ def quiet(argv):
         return main(argv)
 
 
+@unittest.skipIf(os.name == "nt", "the ssh, scp and qcc stand-ins are /bin/sh scripts, so the runner tests "
+                                 "need a POSIX shell; they run on Linux in CI")
 class RunnerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -106,6 +114,40 @@ class RunnerTests(unittest.TestCase):
         rc, d, man = self.run_fake("wide-clean.txt", mode="timeout", extra=("--timeout", "1"))
         self.assertEqual(rc, 2)
         self.assertIn("timed out", man["result"])
+
+    def test_cleanup_removes_run_dir_and_trace_and_is_recorded(self):
+        rc, d, man = self.run_fake("wide-clean.txt")
+        self.assertEqual(man["cleanup"], "removed")
+        self.assertIn("rm -rf " + man["remote_dir"], self.log())
+        self.assertIn("rm -f " + man["remote_kev"], self.log())
+        self.assertEqual(man["git_commit"] is None or len(man["git_commit"]) == 40, True)
+
+    def test_cleanup_not_confirmed_is_recorded(self):
+        rc, d, man = self.run_fake("wide-clean.txt", mode="cleanup_fail")
+        self.assertTrue(man["cleanup"].startswith("not confirmed"), man["cleanup"])
+
+    def test_remote_out_is_passed_to_capture(self):
+        rc, d, man = self.run_fake("wide-clean.txt", extra=("--remote-out", "/tmp"))
+        self.assertIn("outdir /tmp", self.log())
+        self.assertIn("root@fake:/tmp/kevgate-clean-", self.log())
+
+    def test_binary_is_deployed_as_rtbench(self):
+        b = os.path.join(self.tmp.name, "myrtbench-x86")
+        open(b, "w").write("x")
+        rc, d, man = self.run_fake("wide-clean.txt", extra=("--binary", b))
+        self.assertIn("myrtbench-x86 root@fake:" + man["remote_dir"] + "/rtbench", self.log())
+
+    def test_missing_thread_writes_junit_and_manifest(self):
+        b = os.path.join(self.tmp.name, "b9.toml")
+        open(b, "w").write(open(REAL_BUDGET).read().replace("tid = 2 ", "tid = 9 "))
+        os.environ["FAKE_TRACE"] = os.path.join(TRACES, "wide-clean.txt")
+        out = os.path.join(self.tmp.name, "runs")
+        rc = quiet(["run", "--target", "root@fake", "--budget", b, "--out", out])
+        self.assertEqual(rc, 2)
+        d = os.path.join(out, os.listdir(out)[0])
+        self.assertIn('errors="1"', open(os.path.join(d, "clean.xml")).read())
+        self.assertEqual(json.load(open(os.path.join(d, "manifest.json")))["result"], "INVALID")
+        self.assertTrue(os.path.exists(os.path.join(d, "clean.html")))
 
     def test_config_error_exit_3(self):
         bad = os.path.join(self.tmp.name, "bad.toml")
@@ -221,8 +263,8 @@ class ValidationTests(Helper):
         self.assertEqual(self.result(self.write("t.txt", "\n".join(lines) + "\n"), b), ("INVALID", 2))
 
     def test_gzip_trace_loads(self):
-        p = os.path.join(self.tmp.name, "clean.txt.gz")
-        with open(os.path.join(TRACES, "clean.txt"), "rb") as fi, gzip.open(p, "wb") as fo:
+        p = os.path.join(self.tmp.name, "wide-clean.txt.gz")
+        with open(os.path.join(TRACES, "wide-clean.txt"), "rb") as fi, gzip.open(p, "wb") as fo:
             shutil.copyfileobj(fi, fo)
         self.assertEqual(self.result(p), ("PASS", 0))
 
@@ -244,11 +286,13 @@ class InversionDeadlineTests(Helper):
 
     def test_priority_inversion_budget_key(self):
         b = self.budget_with("cycle_gaps_max = 0", "cycle_gaps_max = 0\npriority_inversion_max_us = 100")
+        b = self.write("b2.toml", open(b).read().replace("priority_inversion_max_us = 50", ""))
         self.assertEqual(self.result(os.path.join(TRACES, "wide-inversion.txt"), b), ("FAIL", 1))
         self.assertEqual(self.result(os.path.join(TRACES, "wide-recovery.txt"), b), ("PASS", 0))
 
     def test_unboosted_blocks_key(self):
         b = self.budget_with("cycle_gaps_max = 0", "cycle_gaps_max = 0\nunboosted_blocks_max = 0")
+        b = self.write("b3.toml", open(b).read().replace("unboosted_blocks_max = 0 ", "", 1) if False else open(b).read().replace("unboosted_blocks_max = 0        # wide traces: blocks where the holder never ran at or above the target priority", ""))
         self.assertEqual(self.result(os.path.join(TRACES, "wide-inversion.txt"), b), ("FAIL", 1))
         self.assertEqual(self.result(os.path.join(TRACES, "wide-recovery.txt"), b), ("PASS", 0))
 

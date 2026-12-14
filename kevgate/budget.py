@@ -37,6 +37,10 @@ COUNT_KEYS = {"expected_cycles", "cycles_min", "min_wake_samples", "unboosted_bl
               "cycle_gaps_max", "missed_cycles_max", "late_cycles_max", "deadline_misses_max",
               "completion_misses_max"}
 LATENESS_KEYS = {"start_lateness_p99_us", "late_cycles_max", "deadline_misses_max"}
+RESPONSE_KEYS = {"response_p99_us", "response_max_us", "completion_misses_max"}
+PRIORITY_KEYS = {"priority_inversion_max_us", "unboosted_blocks_max"}
+CYCLE_KEYS = {"elapsed_p99_us", "elapsed_max_us", "jitter_max_us", "start_lateness_p99_us", "late_cycles_max",
+              "deadline_misses_max", "cycle_gaps_max", "response_p99_us", "response_max_us", "completion_misses_max"}
 KNOWN_BUDGET = {k for k, _, _ in CHECKS} | set(ALIASES) | {"period_us", "deadline_us"} | COUNT_KEYS
 KNOWN_TARGET = {"process", "pid", "tid", "thread", "lock_holder_tid"}
 KNOWN_EVENTS = {"cycle_start", "cycle_end", "lateness_in_d1"}
@@ -71,6 +75,9 @@ def load_budget(path: str) -> dict:
     for section in ("target", "budget"):
         if section not in data:
             raise InvalidInput(f"budget file {path} is missing [{section}]")
+    for section in ("budget", "target", "events"):
+        if section in data and not isinstance(data[section], dict):
+            raise ConfigError(f"[{section}] must be a table, got {data[section]!r}")
     unknown = []
     for section, known in (("budget", KNOWN_BUDGET), ("target", KNOWN_TARGET), ("events", KNOWN_EVENTS)):
         for key in data.get(section, {}):
@@ -107,11 +114,20 @@ def load_budget(path: str) -> dict:
                 raise ConfigError(f"budget {k} must be an integer, got {v!r}")
             if v < 0:
                 raise InvalidInput(f"budget {k} must not be negative")
-        elif k in COUNT_KEYS:
+        elif k == "priority_inversion_max_us":
             if v < 0:
-                raise InvalidInput(f"budget {k} must not be negative")
+                raise InvalidInput("budget priority_inversion_max_us must not be negative")
         elif v <= 0:
             raise InvalidInput(f"budget {k} must be a positive number")
+    ev_ids = data.get("events", {})
+    if ev_ids.get("cycle_start", 100) == ev_ids.get("cycle_end", 101):
+        raise ConfigError("[events] cycle_start and cycle_end must be different event ids")
+    lat0 = data.get("events", {}).get("lateness_in_d1")
+    if lat0 is False:
+        bad = [k for k in b if k in LATENESS_KEYS or k in RESPONSE_KEYS]
+        if bad:
+            raise ConfigError("budget uses " + ", ".join(bad) + " but [events] lateness_in_d1 is false, "
+                              "so start lateness and response time cannot be measured")
     for k in ("deadline_misses_max", "completion_misses_max"):
         if k in b and "deadline_us" not in b:
             raise InvalidInput(f"{k} needs deadline_us")
@@ -177,7 +193,10 @@ def inversion_findings(metrics: Metrics, budget: dict) -> tuple[list, str]:
         if mode == "priority":
             if w.inversion_us > 0:
                 hits = sorted(w.inversion_threads.items(), key=lambda kv: -kv[1])
-                found.append((w, hits, "inversion"))
+                # the holder's state was not recorded for part of the block, so the
+                # attribution is not certain: report it as a candidate
+                kind = "candidate" if getattr(w, "uncertain", False) else "inversion"
+                found.append((w, hits, kind))
             continue
         if w.blocked_us is None or w.blocked_us <= limit:
             continue

@@ -115,6 +115,18 @@
       "limit": 0.0,
       "measured": 0.0,
       "pass": true
+    },
+    {
+      "check": "priority_inversion_max_us",
+      "limit": 50.0,
+      "measured": 0.0,
+      "pass": true
+    },
+    {
+      "check": "unboosted_blocks_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
     }
   ],
   "inversion_candidates": [],
@@ -122,7 +134,15 @@
   "inversion_mode": "priority",
   "invalid": [],
   "lateness_checked": true,
+  "inversion_policy": "priority inversion findings fail the run when the longest is over 50 us (priority_inversion_max_us)",
+  "inversion_limited": true,
+  "deadline_us": null,
+  "completion_misses": 0,
+  "max_overrun_us": 0.0,
+  "deadline_misses": 0,
+  "cycles_started_without_sleeping": 1109,
+  "cycles_with_known_lateness": 2000,
   "result": "PASS",
   "trace_sha256": "24ceac9b57dcda9a2fa74dbfa397833a6af177a9ced8e1cf8136c4298427fb6b",
-  "budget_sha256": "c715d00bf0b2800865f6c060e4235263c9b0e65b813dc424d7ef652ea2bfbb1d"
+  "budget_sha256": "b7fe84a1fb00ff7d29b3938f1e23e39b2804f05cbf807dc8e68f976482464b1a"
 }

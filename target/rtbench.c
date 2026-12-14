@@ -5,7 +5,8 @@
  *
  * Threads (QNX numbers thread IDs from 1 in creation order):
  *   tid 1  main, waits for the run to finish
- *   tid 2  control: SCHED_FIFO, absolute periodic clock_nanosleep(), short
+ *   tid 2  control: SCHED_FIFO, absolute periodic clock_nanosleep() (or, with
+ *          -T timer, a periodic kernel timer that sends pulses), short
  *          busy work, takes a mutex shared with the logger
  *   tid 3  logger: low priority, holds the same mutex while it "writes"
  *   tid 4  interferer, only when a fault is seeded
@@ -69,7 +70,7 @@ static void check_rc(int rc, const char *what)
 }
 
 static long period_us = 1000, work_us = 100, hold_us = 100, burn_us = 2000;
-static int cycles = 2000, prio = 40;
+static int cycles = 2000, prio = 40, use_timer = 0;
 static enum fault fault = F_NONE;
 static pthread_mutex_t lock;
 static atomic_int running = 1;
@@ -143,27 +144,85 @@ static int start_thread(pthread_t *t, int p, void *(*fn)(void *))
     return 0;
 }
 
+#ifdef __QNX__
+/* -T timer: a periodic kernel timer sends a pulse every period. The grid
+ * starts at the first pulse that arrives, not at an arbitrary clock reading. */
+static int timer_chid = -1, timer_coid = -1;
+static timer_t timer_id;
+
+static void timer_setup(void)
+{
+    timer_chid = ChannelCreate(0);
+    if (timer_chid == -1) {
+        perror("rtbench: ChannelCreate");
+        exit(1);
+    }
+    timer_coid = ConnectAttach(0, 0, timer_chid, _NTO_SIDE_CHANNEL, 0);
+    if (timer_coid == -1) {
+        perror("rtbench: ConnectAttach");
+        exit(1);
+    }
+    struct sigevent ev;
+    SIGEV_PULSE_INIT(&ev, timer_coid, prio, _PULSE_CODE_MINAVAIL, 0);
+    if (timer_create(CLOCK_MONOTONIC, &ev, &timer_id) == -1) {
+        perror("rtbench: timer_create");
+        exit(1);
+    }
+    struct itimerspec its;
+    memset(&its, 0, sizeof its);
+    its.it_value.tv_nsec = period_us * 1000;
+    its.it_interval.tv_nsec = period_us * 1000;
+    if (timer_settime(timer_id, 0, &its, NULL) == -1) {
+        perror("rtbench: timer_settime");
+        exit(1);
+    }
+}
+#endif
+
 static void *control(void *arg)
 {
     (void)arg;
     pin_cpu0();
     struct timespec next;
+#ifdef __QNX__
+    int64_t t0 = 0;
+#endif
     clock_gettime(CLOCK_MONOTONIC, &next);
+#ifdef __QNX__
+    if (use_timer)
+        timer_setup();
+#endif
     for (int i = 0; i < cycles; i++) {
-        next.tv_nsec += period_us * 1000;
-        while (next.tv_nsec >= 1000000000L) {
-            next.tv_nsec -= 1000000000L;
-            next.tv_sec++;
+        int64_t due;
+#ifdef __QNX__
+        if (use_timer) {
+            struct _pulse p;
+            if (MsgReceivePulse(timer_chid, &p, sizeof p, NULL) == -1) {
+                perror("rtbench: MsgReceivePulse");
+                exit(1);
+            }
+            int64_t now = now_ns();
+            if (i == 0)
+                t0 = now;
+            due = t0 + (int64_t)i * period_us * 1000;
+        } else
+#endif
+        {
+            next.tv_nsec += period_us * 1000;
+            while (next.tv_nsec >= 1000000000L) {
+                next.tv_nsec -= 1000000000L;
+                next.tv_sec++;
+            }
+            int sr;
+            do {
+                sr = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+            } while (sr == EINTR);
+            if (sr != 0) {
+                fprintf(stderr, "rtbench: clock_nanosleep failed: %s\n", strerror(sr));
+                exit(1);
+            }
+            due = (int64_t)next.tv_sec * 1000000000LL + next.tv_nsec;
         }
-        int sr;
-        do {
-            sr = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
-        } while (sr == EINTR);
-        if (sr != 0) {
-            fprintf(stderr, "rtbench: clock_nanosleep failed: %s\n", strerror(sr));
-            exit(1);
-        }
-        int64_t due = (int64_t)next.tv_sec * 1000000000LL + next.tv_nsec;
         long late = (long)((now_ns() - due) / 1000);
         if (late > max_late_us)
             max_late_us = late;
@@ -228,7 +287,7 @@ static void *interferer(void *arg)
 static void usage(const char *me)
 {
     fprintf(stderr,
-            "usage: %s [-p period_us] [-n cycles] [-w work_us] [-H hold_us] [-P prio] [-B burn_us] [-f none|hog|inversion|recovery]\n",
+            "usage: %s [-p period_us] [-n cycles] [-w work_us] [-H hold_us] [-P prio] [-B burn_us] [-f none|hog|inversion|recovery] [-T sleep|timer]\n",
             me);
     exit(2);
 }
@@ -248,7 +307,7 @@ static long parse_num(const char *s, const char *what)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "p:n:w:H:P:B:f:h")) != -1) {
+    while ((c = getopt(argc, argv, "p:n:w:H:P:B:f:T:h")) != -1) {
         switch (c) {
         case 'p': period_us = parse_num(optarg, "period"); break;
         case 'n': cycles = (int)parse_num(optarg, "cycles"); break;
@@ -256,6 +315,11 @@ int main(int argc, char **argv)
         case 'H': hold_us = parse_num(optarg, "hold"); break;
         case 'P': prio = (int)parse_num(optarg, "priority"); break;
         case 'B': burn_us = parse_num(optarg, "burn"); break;
+        case 'T':
+            if (!strcmp(optarg, "sleep")) use_timer = 0;
+            else if (!strcmp(optarg, "timer")) use_timer = 1;
+            else usage(argv[0]);
+            break;
         case 'f':
             if (!strcmp(optarg, "none")) fault = F_NONE;
             else if (!strcmp(optarg, "hog")) fault = F_HOG;

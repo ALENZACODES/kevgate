@@ -20,15 +20,21 @@ jobs:
           cat out.txt
           test $rc -eq 1
           grep -q "priority inversion candidate" out.txt
-      - name: Real QNX 8.0 traces, clean must pass
-        run: python -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
+      - name: Real QNX 8.0 fast event trace with priority keys must be INVALID with exit 2
+        run: |
+          rc=0; python -m kevgate check traces/clean.txt --budget budgets/rtbench.toml > fast.txt || rc=$?
+          cat fast.txt
+          test $rc -eq 2
+          grep -q "no thread priorities" fast.txt
+      - name: Real QNX 8.0 traces, wide events, clean must pass
+        run: python -m kevgate check traces/wide-clean.txt --budget budgets/rtbench.toml
       - name: Real QNX 8.0 traces, wide events, recovery run must pass with inheritance evidence
         run: |
           python -m kevgate check traces/wide-recovery.txt --budget budgets/rtbench.toml | tee rec.txt
           grep -q "holder ran at the target priority 40 in 46 of 46 blocks" rec.txt
-      - name: Real QNX 8.0 traces, hog must fail with exit 1 on wake latency
+      - name: Real QNX 8.0 traces, wide events, hog must fail with exit 1 on wake latency
         run: |
-          rc=0; python -m kevgate check traces/hog.txt --budget budgets/rtbench.toml > hog.txt || rc=$?
+          rc=0; python -m kevgate check traces/wide-hog.txt --budget budgets/rtbench.toml > hog.txt || rc=$?
           test $rc -eq 1
           grep -q "\[FAIL\] wake_latency_p99_us" hog.txt
       - name: Real QNX 8.0 traces, wide events, inversion must fail with exit 1 on the mutex block
@@ -37,12 +43,11 @@ jobs:
           tail -6 out3.txt
           test $rc -eq 1
           grep -q "\[FAIL\] mutex_block_max_us" out3.txt
-      - name: Real QNX 8.0 traces, seeded inversion must fail with exit 1
+      - name: Real QNX 8.0 traces, seeded inversion (fast events) with priority keys must be INVALID
         run: |
           rc=0; python -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml > out2.txt || rc=$?
           tail -3 out2.txt
-          test $rc -eq 1
-          grep -q "\[FAIL\] mutex_block_max_us" out2.txt
+          test $rc -eq 2
       - name: Invalid input must exit 2
         run: |
           sed 's/^tid = 2 /tid = 9/' budgets/rtbench.toml > b9.toml
@@ -50,3 +55,12 @@ jobs:
           test $rc -eq 2
       - name: Matrix summary matches the committed file
         run: python tools/matrix.py traces/matrix budgets/rtbench.toml | diff - traces/MATRIX.md
+      - name: Re-check the committed gzipped matrix traces and compare with the committed JSON
+        run: |
+          rm -rf /tmp/mx && mkdir -p /tmp/mx
+          cp traces/matrix/*.txt.gz traces/matrix/*.json /tmp/mx/
+          python tools/matrix_run.py /tmp/mx budgets/rtbench.toml
+          for f in traces/matrix/*.json; do diff -q "$f" "/tmp/mx/$(basename "$f")"; done
+          echo "all $(ls traces/matrix/*.json | wc -l) JSON files reproduced"
+      - name: Example budget from the README works
+        run: python -m kevgate check traces/wide-clean.txt --budget budgets/example-controller.toml

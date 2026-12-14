@@ -1,22 +1,37 @@
 #!/bin/sh
 # Run on the QNX 8.0 target (VM or board) as root.
-#   ./capture.sh FAULT [NAME] [BURN_US]
+#   ./capture.sh FAULT [NAME] [BURN_US] [OUTDIR] [TIMER]
 # FAULT is none, hog, inversion or recovery. NAME is the output name
 # (default: clean for none, otherwise FAULT). BURN_US is the interferer burn
-# length passed to rtbench -B (default 2000).
+# length passed to rtbench -B (default 2000). OUTDIR is where the .kev is
+# written (default /dev/shmem). TIMER is sleep (default) or timer, passed to
+# rtbench -T.
 # Captures a 4 second kernel trace with wide events (thread priorities are
-# recorded) into /dev/shmem while rtbench runs. This VM image does not include
+# recorded) while rtbench runs. This VM image does not include
 # traceprinter, so convert the .kev on the host:
 #   traceprinter -f clean.kev -o clean.txt
 set -e
 FAULT=${1:-none}
 NAME=${2:-$FAULT}
 BURN=${3:-2000}
+OUTDIR=${4:-/dev/shmem}
+TIMER=${5:-sleep}
 [ "$FAULT" = none ] && [ -z "$2" ] && NAME=clean
-OUT=/dev/shmem/$NAME.kev
+OUTDIR=${OUTDIR%/}
+OUT=$OUTDIR/$NAME.kev
+TL=
+cleanup() {
+    # stop tracelogger if the capture was interrupted before it finished
+    if [ -n "$TL" ] && kill -0 "$TL" 2>/dev/null; then
+        kill "$TL" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT INT TERM
 tracelogger -w -s 4 -f "$OUT" &
 TL=$!
 sleep 1
-./rtbench -p 1000 -n 2000 -f "$FAULT" -B "$BURN"
+TARG=""; [ "$TIMER" = timer ] && TARG="-T timer"
+./rtbench -p 1000 -n 2000 -f "$FAULT" -B "$BURN" $TARG
 wait $TL
+TL=
 echo "wrote $OUT, copy it to the host and run: traceprinter -f $NAME.kev -o $NAME.txt"

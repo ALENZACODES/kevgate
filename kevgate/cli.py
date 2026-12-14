@@ -88,8 +88,21 @@ def validate(trace, metrics, budget) -> list:
     gaps = trace.buffer_gaps()
     if gaps:
         problems.append(f"CONTROL BUFFER sequence gaps: {gaps[:3]}")
-    if metrics.cycles_seen == 0:
+    from .budget import CYCLE_KEYS, PRIORITY_KEYS, RESPONSE_KEYS
+    uses_cycles = any(k in b for k in CYCLE_KEYS) or "expected_cycles" in b or "cycles_min" in b
+    if metrics.cycles_seen == 0 and uses_cycles:
         problems.append("no cycle start markers (USREVENT for the target thread) found")
+    if any(k in b for k in PRIORITY_KEYS) and not (metrics.priorities_known and metrics.target_priority is not None):
+        problems.append("the budget checks priority inversion or holder boost, but the trace has no thread "
+                        "priorities (capture with tracelogger -w)")
+    elapsed_keys = {"elapsed_p99_us", "elapsed_max_us"} | RESPONSE_KEYS
+    if any(k in b for k in elapsed_keys) and metrics.completed_cycles == 0:
+        problems.append("no complete cycles, so cycle elapsed time and response time cannot be measured")
+    if any(k in b for k in RESPONSE_KEYS) and not lateness_enabled(budget):
+        problems.append("response time needs the start lateness in d1")
+    neg = [c for c in metrics.cycles if c.get("response_us") is not None and c["response_us"] < 0]
+    if neg:
+        problems.append(f"{len(neg)} cycles have a negative response time (first cycle {neg[0]['seq']})")
     if metrics.wake_latency.stats()["count"] == 0:
         problems.append("no wake latency samples for the target thread")
     need = b.get("expected_cycles")
@@ -121,7 +134,8 @@ def run_check(trace_path, budget):
     pid, tid = _pick_target(trace, budget)
     ev = budget.get("events", {})
     metrics = compute(trace, pid, tid, float(budget["budget"]["period_us"]),
-                      int(ev.get("cycle_start", 100)), int(ev.get("cycle_end", 101)))
+                      int(ev.get("cycle_start", 100)), int(ev.get("cycle_end", 101)),
+                      bool(ev.get("lateness_in_d1", True)))
     dl = budget["budget"].get("deadline_us")
     metrics.deadline_misses = sum(1 for c in metrics.cycles if c["late_us"] is not None and dl is not None
                                   and c["late_us"] >= dl)
@@ -137,6 +151,22 @@ def run_check(trace_path, budget):
     d["inversion_mode"] = mode
     d["invalid"] = problems
     d["lateness_checked"] = lateness_enabled(budget)
+    lim = budget["budget"]
+    if "priority_inversion_max_us" in lim:
+        pv = next(v for v in verdicts if v.key == "priority_inversion_max_us")
+        d["inversion_policy"] = (f"priority inversion findings fail the run when the longest is over "
+                                 f"{pv.limit:g} us (priority_inversion_max_us)")
+        d["inversion_limited"] = True
+    else:
+        d["inversion_policy"] = ("priority inversion findings are reported only; the budget sets no "
+                                 "priority_inversion_max_us")
+        d["inversion_limited"] = False
+    d["deadline_us"] = lim.get("deadline_us")
+    d["completion_misses"] = getattr(metrics, "completion_misses", 0)
+    d["max_overrun_us"] = round(getattr(metrics, "max_overrun_us", 0.0), 1)
+    d["deadline_misses"] = metrics.deadline_misses
+    d["cycles_started_without_sleeping"] = getattr(metrics, "no_sleep_cycles", 0)
+    d["cycles_with_known_lateness"] = getattr(metrics, "no_sleep_known", 0)
     if problems:
         d["pass"] = False
         d["result"] = "INVALID"

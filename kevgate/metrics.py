@@ -58,6 +58,7 @@ class Wait:
     released: bool
     line_no: int
     idle_us: float = 0.0       # time the idle thread ran while blocked
+    uncertain: bool = False    # holder state unknown during the block
     inversion_us: float = 0.0  # time threads with holder priority < priority < target priority ran while the holder was READY
     inversion_threads: dict = field(default_factory=dict)  # those threads -> microseconds
     holder_ready_us: float = 0.0   # time the holder was READY (ready or running) while the target was blocked
@@ -109,8 +110,9 @@ def _thread_key(trace: Trace, pid: int, tid: int) -> str:
 
 
 def compute(trace: Trace, pid: int, tid: int, period_us: float,
-            cycle_start: int = 100, cycle_end: int = 101) -> Metrics:
+            cycle_start: int = 100, cycle_end: int = 101, lateness_in_d1: bool = True) -> Metrics:
     wake = Series("wake_latency")
+    wake_times: list = []   # (ready_us, running_us) for each wake latency sample
     late = Series("start_lateness")
     jitter = Series("period_jitter")
     elapsed = Series("cycle_elapsed")
@@ -204,44 +206,46 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
         unlock_in = True
         if w["unlock"] is not None and w["ready"] is not None and w["unlock"] > w["ready"]:
             unlock_in = False
+        uncertain = False
         if holder is not None and w["ready"] is not None:
             h = holder
-            st = w["state0"].get(h)
-            hp = w["prio0"].get(h)
-            known = st is not None
-            changes = sorted([e for e in w["sev"] if e[1] == h], key=lambda e: e[0])
-            tp = prio_of.get((pid, tid))
-            ci = 0
+            tgt = (pid, tid)
+            evs = sorted(w["sev"], key=lambda e: e[0])
+            state = dict(w["state0"])
+            prio = dict(w["prio0"])
+            ei = 0
+
+            def apply_until(t, inclusive=True):
+                nonlocal ei
+                while ei < len(evs) and (evs[ei][0] <= t if inclusive else evs[ei][0] < t):
+                    e = evs[ei]
+                    state[e[1]] = e[2]
+                    if e[3] is not None:
+                        prio[e[1]] = e[3]
+                    ei += 1
+
             for (a, b, runner, rp) in w["slices"]:
-                # advance holder state to time a
-                while ci < len(changes) and changes[ci][0] <= a:
-                    st = changes[ci][2]
-                    if changes[ci][3] is not None:
-                        hp = changes[ci][3]
-                    ci += 1
-                # split slice at holder state changes inside it
-                t = a
-                while t < b:
-                    nxt = b
-                    if ci < len(changes) and changes[ci][0] < b:
-                        nxt = changes[ci][0]
+                apply_until(a)
+                pts = [a] + sorted({e[0] for e in evs if a < e[0] < b})
+                for k, t in enumerate(pts):
+                    nxt = pts[k + 1] if k + 1 < len(pts) else b
+                    apply_until(t)
+                    st = state.get(h)
+                    hp = prio.get(h)
+                    tp = prio.get(tgt)
+                    if st is None:
+                        uncertain = True
+                        continue
                     if st in READY_STATES:
                         known = True
                         hready_us += nxt - t
-                        if (runner is not None and runner != h and runner != (pid, tid) and runner != IDLE
-                                and rp is not None and hp is not None and tp is not None
-                                and hp < rp < tp):
+                        r_p = prio.get(runner, rp) if runner is not None else rp
+                        if (runner is not None and runner != h and runner != tgt and runner != IDLE
+                                and r_p is not None and hp is not None and tp is not None
+                                and hp < r_p < tp):
                             inv_us += nxt - t
                             key = _thread_key(trace, runner[0], runner[1])
                             inv_threads[key] = inv_threads.get(key, 0) + (nxt - t)
-                    t = nxt
-                    if t < b and ci < len(changes):
-                        st = changes[ci][2]
-                        if changes[ci][3] is not None:
-                            hp = changes[ci][3]
-                        ci += 1
-            if h in w["holder_prios"] or True:
-                pass
         wt = Wait(
             trace.to_us(w["block"] - t0), w["block"], total, blocked, tounlock, disp,
             {k: trace.to_us(c) for k, c in w["others"].items()},
@@ -253,6 +257,8 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
         wt.inversion_threads = {k: trace.to_us(c) for k, c in inv_threads.items()}
         wt.holder_ready_us = trace.to_us(hready_us)
         wt.holder_known_state = known
+        wt.uncertain = uncertain
+        wt.foreign_unlock = w.get("foreign_unlock", 0)
         wt.unlock_in_block = unlock_in
         waits.append(wt)
         w = None
@@ -293,6 +299,7 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                         ready_at = None
                     elif ready_at is not None:
                         wake.values_us.append(trace.to_us(ev.cycles - ready_at))
+                        wake_times.append((trace.to_us(ready_at - t0), trace.to_us(ev.cycles - t0)))
                         ready_at = None
             if w is not None and w["ready"] is None:
                 w["sev"].append((ev.cycles, (epid, etid), ev.name, ev.int_param("priority")))
@@ -319,7 +326,11 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                 pending_lock_addr = ev.params.get("sync_p")
             elif ev.name.startswith("SYNC_MUTEX_UNLOCK") and w is not None and w["unlock"] is None:
                 addr = ev.params.get("sync_p")
-                if w["addr"] is not None and addr == w["addr"]:
+                # a mutex is identified by the process and the address: the same virtual
+                # address in another process is a different mutex
+                if w["addr"] is not None and addr == w["addr"] and cur is not None and cur[0] != pid:
+                    w["foreign_unlock"] = w.get("foreign_unlock", 0) + 1
+                elif w["addr"] is not None and addr == w["addr"] and cur is not None:
                     w["unlock"] = ev.cycles
                     w["holder"] = cur
                     w["holder_th"] = cur
@@ -351,7 +362,9 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                     elif seq > last_seq + 1:
                         gaps += seq - last_seq - 1
                 d1 = None
-                if "d1" in ev.params:
+                if not lateness_in_d1:
+                    d1 = None  # the budget says d1 does not hold the start lateness
+                elif "d1" in ev.params:
                     raw = ev.int_param("d1")
                     if raw is None:
                         problems.append(f"cycle start marker at trace line {ev.line_no} has a malformed d1")
@@ -441,12 +454,28 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
         r = trace.to_us(c["end_cycles"] - c["start_cycles"]) + c["late_us"]
         c["response_us"] = r
         resp.values_us.append(r)
+    # cycles that started without sleeping: the previous cycle ended at or after this
+    # cycle's intended release (start marker minus the start lateness in d1), or the
+    # start lateness is one period or more. Only cycles with a known lateness count.
+    nosleep = 0
+    nosleep_known = 0
+    prev_end = None
+    for c in cycles_rec:
+        if c["late_us"] is not None:
+            intended = c["start_cycles"] - c["late_us"] * trace.cycles_per_sec / 1_000_000.0
+            nosleep_known += 1
+            if (prev_end is not None and intended is not None and prev_end >= intended) or c["late_us"] >= period_us:
+                nosleep += 1
+        prev_end = c.get("end_cycles", prev_end)
     span = trace.to_us(trace.events[-1].cycles - t0) if trace.events else 0.0
     m = Metrics(
         _thread_key(trace, pid, tid), wake, late, jitter, elapsed, mblocked, post, waits,
         seen, gaps, late_cycles, unmatched_starts, 0, foreign, unfinished, span,
         trace.wide, prio_of.get((pid, tid)), cycles_rec, segments)
     m.problems = problems
+    m.no_sleep_cycles = nosleep
+    m.no_sleep_known = nosleep_known
+    wake.times = wake_times
     m.missing_lateness = missing_lateness
     m.completed_cycles = completed
     m.late_by_thread = late_by

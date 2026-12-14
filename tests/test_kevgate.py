@@ -81,7 +81,7 @@ class RealTraceTests(unittest.TestCase):
         return run_check(os.path.join(TRACES, f"{name}.txt"), self.budget)[2]
 
     def test_clean_passes(self):
-        d = self.check("clean")
+        d = self.check("wide-clean")
         self.assertTrue(d["pass"], d["verdicts"])
         self.assertFalse(d["synthetic_trace"])
         self.assertEqual(d["qnx_release"], "8.0.0")
