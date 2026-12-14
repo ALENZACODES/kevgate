@@ -1,6 +1,6 @@
 # Every capture, in one place
 
-This file is written by `python3 tools/results.py`. It lists every capture committed in this repository: the reference traces, the 40 development captures, the 20 fresh validation captures, the 21 attempts that failed before any capture, the timer experiment and the strict deadline runs. Each row gives the result recorded when the capture was committed (under the budget in force then) and the result when the same trace is checked again now, both with the old p99 budget (`budgets/rtbench-p99.toml`, the `budgets/rtbench.toml` frozen at 7bc6b9f) and with the current `budgets/rtbench.toml`.
+This file is written by `python3 tools/results.py`. It lists every trace committed in this repository: the reference traces, the earlier run in `runs/` and the hand-run timer captures, the 40 development captures, the 20 fresh validation captures, the 21 attempts that failed before any capture, the timer experiment and the strict deadline runs. Each row gives the result recorded when the capture was committed (under the budget in force then) and the result when the same trace is checked again now, both with the old p99 budget (`budgets/rtbench-p99.toml`, the `budgets/rtbench.toml` frozen at 7bc6b9f) and with the current `budgets/rtbench.toml`.
 
 Current budget sha256: `41e864c73058376ef600daba7581b09e008e4d78be033c7e04ac34fcb437b0b8`. Expected results: clean PASS, hog FAIL, inversion FAIL, recovery PASS.
 
@@ -187,6 +187,18 @@ These runs were captured with `budgets/deadline.toml` and every one failed that 
 | recovery-20261214T054240Z-842e1f | recovery | sleep | PASS (p95 budget) | PASS | PASS | 51.6 | 141.0 | - |
 | recovery-20261214T054246Z-bc870f | recovery | sleep | PASS (p95 budget) | PASS | PASS | 50.3 | 128.1 | - |
 
+## Other committed traces (5)
+
+These traces are committed but are not part of the sets above, so they are not counted in the totals. The timer captures are traces of the periodic timer clock, not of the rtbench loop.
+
+| Trace | Mode | Rechecked, p99 budget | Rechecked, current budget | What it is |
+|---|---|---|---|---|
+| runs/inversion-20261214T034111Z-c79eb8 | inversion | FAIL | FAIL | earlier `kevgate run` capture, kept in `runs/` |
+| traces/timer-experiment/deadline-profile-attempt/recovery-20261214T042911Z-961b0c | recovery | INVALID INPUT | INVALID INPUT | timer capture run by hand over ssh |
+| traces/timer-experiment/deadline-profile-attempt/recovery-20261214T042959Z-8caf4c | recovery | INVALID | INVALID | timer capture run by hand over ssh |
+| traces/timer-experiment/deadline-profile-attempt/recovery-20261214T043010Z-12856d | recovery | INVALID | INVALID | timer capture run by hand over ssh |
+| traces/timer-experiment/deadline-profile-attempt/recovery-20261214T043021Z-5eed0b | recovery | INVALID | INVALID | timer capture run by hand over ssh |
+
 ## Totals: captures giving the expected result
 
 | Set | Budget | clean | hog | inversion | recovery | Total |
@@ -199,7 +211,14 @@ These runs were captured with `budgets/deadline.toml` and every one failed that 
 | Timer experiment, sleep mode | current | 3 of 3 | - | 3 of 3 | 3 of 3 | 9 of 9 |
 | Timer experiment, periodic timer | p99 (old) | 3 of 3 | - | 0 of 3 | 0 of 3 | 3 of 9 |
 | Timer experiment, periodic timer | current | 3 of 3 | - | 0 of 3 | 0 of 3 | 3 of 9 |
+| Strict deadline profile runs | p99 (old) | 5 of 6 | - | 6 of 6 | 4 of 6 | 15 of 18 |
+| Strict deadline profile runs | current | 6 of 6 | - | 6 of 6 | 5 of 6 | 17 of 18 |
 | New validation captures (p95 budget) | p99 (old) | 4 of 5 | 5 of 5 | 5 of 5 | 4 of 5 | 18 of 20 |
 | New validation captures (p95 budget) | current | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 20 of 20 |
 
 Capture-step errors with no trace: 21.
+
+## Captured run files and the name change
+
+Commit feb6e4c changed 154 captured run files: 77 HTML reports and 77 manifest.json files. In the HTML reports only the author name text changed. In the manifests the only other change is the sha256 recorded for those HTML reports, which was updated so each manifest still matches its report. No trace or event data changed: every .kev.gz and .txt.gz file is byte-identical to aabb62f, and `python3 tools/check_trace_data.py aabb62f` checks this in CI. The `git_commit`, budget and source hashes in the manifests still name the commit that made each capture (aabb62f for the new validation set, earlier commits for older runs), not feb6e4c or later commits.
+

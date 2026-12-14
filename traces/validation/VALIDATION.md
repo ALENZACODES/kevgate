@@ -69,7 +69,7 @@ Every fresh capture gave the expected result under the frozen p99 budget. These 
 
 ## What came after this set
 
-Three minutes after the last run above, the timer experiment (`traces/timer-experiment/TIMER.md`) took nine more sleep-mode captures with the same command, commit and budget. Two of the three clean runs and one of the three recovery runs FAILED on `wake_latency_p99_us` (269.8, 268.1 and 305.2 us against 250). Counting them, the frozen p99 budget gave the expected result in 6 of 8 clean and 7 of 8 recovery sleep-mode captures after the freeze. The regression budget was then changed to `wake_latency_p95_us = 250`. That change was made after seeing these failures. `traces/RESULTS.md` lists every capture under both budgets.
+Three minutes after the last run above, the timer experiment (`traces/timer-experiment/TIMER.md`) took nine more sleep-mode captures with the same command, commit and budget. Two of the three clean runs and one of the three recovery runs FAILED on `wake_latency_p99_us` (269.8, 268.1 and 305.2 us against 250). Counting them, the frozen p99 budget gave the expected result in 6 of 8 clean and 7 of 8 recovery sleep-mode captures after the freeze. The strict deadline profile attempt (`traces/timer-experiment/deadline-profile-attempt/`) added six more sleep-mode captures each for clean and recovery. With those, the frozen p99 budget gave the expected result in 11 of 14 clean and 11 of 14 recovery captures. The regression budget was then changed to `wake_latency_p95_us = 250`. That change was made after seeing these failures. `traces/RESULTS.md` lists every committed trace under both budgets.
 
 ## Manifest notes
 

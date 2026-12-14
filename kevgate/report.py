@@ -20,7 +20,10 @@ def inheritance(metrics) -> dict:
     """Blocks in which the holder ran at the target's priority (priority inheritance)."""
     waits = [w for w in metrics.mutex_waits if w.holder is not None]
     tp = metrics.target_priority
-    boosted = sum(1 for w in waits if tp is not None and tp in w.holder_prios)
+    # per block, judged against the target priority in force while the holder ran
+    # (Wait.boost), not against the target's final priority
+    boosted = sum(1 for w in waits if getattr(w, "boost", "unknown") == "boosted")
+    unknown = sum(1 for w in waits if getattr(w, "boost", "unknown") == "unknown")
     lower = 0
     for w in waits:
         hid = w.holder.split()[0]
@@ -28,6 +31,7 @@ def inheritance(metrics) -> dict:
                for k, pr in w.others_prio.items()):
             lower += 1
     return {"blocks": len(waits), "holder_ran_at_target_priority": boosted,
+            "holder_boost_unknown": unknown,
             "lower_priority_non_holder_ran": lower}
 
 
@@ -92,8 +96,11 @@ def inheritance_line(d: dict) -> str | None:
     inh = d.get("priority_inheritance")
     if not inh or not inh["blocks"]:
         return None
-    return (f"  priority inheritance: the holder ran at the target priority {d['target_priority']} in "
-            f"{inh['holder_ran_at_target_priority']} of {inh['blocks']} blocks; a lower priority thread other than "
+    unk = inh.get("holder_boost_unknown", 0)
+    return (f"  priority inheritance: the holder was boosted to the target priority in "
+            f"{inh['holder_ran_at_target_priority']} of {inh['blocks']} blocks"
+            + (f" ({unk} blocks without enough priority evidence)" if unk else "")
+            + f"; a lower priority thread other than "
             f"the holder ran in {inh['lower_priority_non_holder_ran']} of {inh['blocks']} blocks")
 
 
@@ -136,7 +143,8 @@ def text(d: dict) -> str:
     if d.get("cycles_with_known_lateness"):
         lines.append(f"  cycles started without sleeping {d.get('cycles_started_without_sleeping', 0)} of "
                      f"{d['cycles_with_known_lateness']} (the target entered no blocked "
-                     "state between the previous cycle start and this one, from the thread states)")
+                     "state other than a mutex wait between the previous cycle start and this one, "
+                     "from the thread states)")
     if d["mutex_waits"]:
         lines.append(f"  mutex {', '.join(d['mutex_addresses']) or 'address not seen'}, "
                      f"unlock call issued by {', '.join(d['mutex_holders']) or 'unknown'} (ownership inferred)")
@@ -259,32 +267,50 @@ def _bar_svg(values: list, limit: float | None, width: int = 640, height: int = 
 
 
 def _pick_window(metrics, d, budget):
-    """Window from the failing check: mutex finding or mutex limit -> longest block; otherwise the worst wakeup area."""
+    """Window from the failing check: inversion -> longest inversion; mutex limit -> longest block;
+    wake check failed or no cycles -> longest wakeup; then longest mutex block; then worst cycle."""
     failed = {v["check"] for v in d.get("verdicts", []) if not v["pass"]}
     waits = [w for w in metrics.mutex_waits if w.blocked_us is not None]
     wake_failed = bool(failed & {"wake_latency_p99_us", "wake_latency_p95_us", "wake_latency_max_us"})
-    if "priority_inversion_max_us" in failed and any(w.inversion_us > 0 for w in waits):
-        w = max(waits, key=lambda x: x.inversion_us)
-        return (w.start_us - 300, w.start_us + max(w.total_us, w.blocked_us) + 300, w,
-                "mutex block with the longest priority inversion")
-    if waits and ("mutex_block_max_us" in failed or "unboosted_blocks_max" in failed or
-                  (d.get("inversion_candidates") and not wake_failed)):
-        w = max(waits, key=lambda x: x.blocked_us)
-        return (w.start_us - 300, w.start_us + max(w.total_us, w.blocked_us) + 300, w,
-                "longest mutex block")
-    if wake_failed or not metrics.cycles:
-        # centre on the cycle with the largest start lateness
-        c = max(metrics.cycles, key=lambda c: c["late_us"] or 0)
+
+    def block_window(w, why):
+        return (w.start_us - 300, w.start_us + max(w.total_us, w.blocked_us) + 300, w, why)
+
+    def wake_window():
         wt = getattr(metrics.wake_latency, "times", None) or []
-        if wt and metrics.wake_latency.values_us:
-            i = max(range(len(metrics.wake_latency.values_us)), key=lambda k: metrics.wake_latency.values_us[k])
+        vals = metrics.wake_latency.values_us
+        if wt and vals:
+            i = max(range(min(len(vals), len(wt))), key=lambda k: vals[k])
             r, run = wt[i]
             return (r - 1200, run + 1500, None,
-                    f"longest wakeup ({metrics.wake_latency.values_us[i]:.0f} us, "
+                    f"longest wakeup ({vals[i]:.0f} us, "
                     f"ready at {r / 1000:.2f} ms, running at {run / 1000:.2f} ms)")
-        if not metrics.cycles:
-            return (0, 2500, None, "start of trace")
-        return (c["start_us"] - 1200, c["start_us"] + 1500, None, "cycle with the largest start lateness")
+        return None
+
+    def cycle_window():
+        done = [c for c in metrics.cycles if c.get("start_us") is not None]
+        if not done:
+            return None
+        c = max(done, key=lambda c: (c.get("response_us") or 0, c.get("late_us") or 0))
+        return (c["start_us"] - 1200, c["start_us"] + 1500, None, "cycle with the longest response time")
+
+    if "priority_inversion_max_us" in failed and any(w.inversion_us > 0 for w in waits):
+        return block_window(max(waits, key=lambda x: x.inversion_us),
+                            "mutex block with the longest priority inversion")
+    if waits and ("mutex_block_max_us" in failed or "unboosted_blocks_max" in failed):
+        return block_window(max(waits, key=lambda x: x.blocked_us), "longest mutex block")
+    if wake_failed or not metrics.cycles:
+        got = wake_window()
+        if got:
+            return got
+    if waits and (d.get("inversion_candidates") or not wake_failed):
+        return block_window(max(waits, key=lambda x: x.blocked_us), "longest mutex block")
+    for fn in (cycle_window, wake_window):
+        got = fn()
+        if got:
+            return got
+    if waits:
+        return block_window(max(waits, key=lambda x: x.blocked_us), "longest mutex block")
     return (0, 2500, None, "start of trace")
 
 
@@ -308,9 +334,12 @@ def _timeline_svg(metrics, d, budget, pid: int, tid: int, holder_tid, width: int
         if pr is not None and e > a and s < b:
             prios.setdefault((p, t), set()).add(pr)
     rh = 26
+    footer = 16  # one line per caption under the rows, so captions never overlap
     height = 30 + rh * len(rows) + 30
     span = max(b - a, 1.0)
     x = lambda us: 230 + (us - a) / span * (width - 250)
+    if w is not None and getattr(w, "slices", None):
+        height += footer
     out = [f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img">']
     for i, (p, t, label) in enumerate(rows):
         y = 24 + i * rh
@@ -342,7 +371,8 @@ def _timeline_svg(metrics, d, budget, pid: int, tid: int, holder_tid, width: int
             if e0 <= a or s0 >= b:
                 continue
             x1, x2 = x(max(s0, a)), x(min(e0, b))
-            if hready and hidx is not None:
+            # only while the holder is ready and another thread is running
+            if hready and hidx is not None and runner != (rows[hidx][0], rows[hidx][1]):
                 yh = 24 + hidx * rh
                 out.append(f'<rect class="holder-ready" x="{x1:.1f}" y="{yh + 18:.1f}" width="{max(x2 - x1, 0.6):.1f}" height="4" fill="{NAVY}" opacity="0.45"/>')
             if inv:
@@ -350,7 +380,8 @@ def _timeline_svg(metrics, d, budget, pid: int, tid: int, holder_tid, width: int
         legend = "pale red band: priority inversion time"
         if hidx is not None:
             legend += "; blue bar under the lock holder row: holder ready but not running"
-        out.append(f'<text x="4" y="{height - 8}" font-size="10" fill="#555">{legend}</text>')
+        ly = height - 8 - (footer if w is not None else 0)
+        out.append(f'<text x="4" y="{ly}" font-size="10" fill="#555">{legend}</text>')
     out.append(f'<text x="230" y="14" font-size="11" fill="#555">{a / 1000:.3f} ms</text>')
     out.append(f'<text x="{width - 90}" y="14" font-size="11" fill="#555">{b / 1000:.3f} ms</text>')
     out.append("</svg>")
@@ -404,6 +435,15 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
     il = inheritance_line(d)
     if il:
         note += f"<p class=\"meta\">{html.escape(il.strip())}</p>"
+    proven = ""
+    if d.get("proven_failures") and not invalid:
+        proven = ("<p class=\"note\">Failures already proven by unfinished measurements:</p><ul>"
+                  + "".join(f"<li class=\"fail\">{html.escape(pf)}</li>" for pf in d["proven_failures"]) + "</ul>")
+    dl_line = ""
+    if d.get("deadline_us") is not None and not invalid:
+        dl_line = (f"<p class=\"meta\">Deadline {d['deadline_us']:g} us: {d.get('deadline_misses', 0)} late starts "
+                   f"at or over it, {d.get('completion_misses', 0)} completions over it, largest overrun "
+                   f"{d.get('max_overrun_us', 0):.1f} us.</p>")
     holder_tid = budget.get("target", {}).get("lock_holder_tid")
     timeline, why = _timeline_svg(metrics, d, budget, pid, tid, holder_tid) if pid else ("", "")
     late = d["late_cycles"]
@@ -439,7 +479,7 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
 <p class="meta">{html.escape(d['target'])} | QNX {html.escape(d['qnx_release'] or '?')} {html.escape(d['machine'])} |
 {d['events']} events over {d['span_us'] / 1000:.1f} ms | {d['cycles_seen']} cycles</p>
 <p><span class="verdict" style="background:{NAVY if ok else RED}">{res}</span>{' <span class="meta">late starts are not limited by this budget</span>' if ok and not limited else ''}</p>{note}
-<h2>Budget checks</h2><table><tr><th>Check</th><th>Measured</th><th>Limit</th><th>Result</th></tr>{rows}</table>
+<h2>Budget checks</h2><table><tr><th>Check</th><th>Measured</th><th>Limit</th><th>Result</th></tr>{rows}</table>{proven}{dl_line}
 <h2>Scheduling timeline around the {html.escape(why)}</h2>
 <p class="meta">Bars show reconstructed scheduled intervals: time a thread was running. Labels show the thread priority when the trace records it. Dashed lines are cycle starts. The red box is the blocked interval.</p>
 {timeline}

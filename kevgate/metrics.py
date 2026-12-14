@@ -229,6 +229,8 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                     state[e[1]] = e[2]
                     if e[3] is not None:
                         prio[e[1]] = e[3]
+                    elif trace.wide and e[2] not in ("THCREATE", "THDESTROY"):
+                        prio.pop(e[1], None)
                     ei += 1
 
             for (a, b, runner, rp) in w["slices"]:
@@ -320,10 +322,15 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                 problems.append(f"THREAD event {ev.name} at trace line {ev.line_no} has a missing or damaged pid or tid")
                 continue
             state_of[(epid, etid)] = ev.name
-            if (epid, etid) == (pid, tid) and ev.name not in ("THREADY", "THRUNNING", "THCREATE"):
+            # THMUTEX is a mutex wait, not sleeping, so it does not count as a blocked state here
+            if (epid, etid) == (pid, tid) and ev.name not in ("THREADY", "THRUNNING", "THCREATE", "THMUTEX"):
                 target_block_events.append(ev.cycles)
             if ev.int_param("priority") is not None:
                 prio_last[(epid, etid)] = ev.int_param("priority")
+            elif trace.wide and ev.name not in ("THCREATE", "THDESTROY"):
+                # wide traces print a priority on every other THREAD event; a missing one
+                # means this thread's priority is unknown from here, not the earlier value
+                prio_last.pop((epid, etid), None)
             mine = (epid, etid) == (pid, tid)
             p = ev.int_param("priority")
             if p is not None:
@@ -395,6 +402,11 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
             if raw_seq is None or seq is None:
                 problems.append(f"cycle marker {uid} at trace line {ev.line_no} has no valid sequence number (d0)")
                 continue
+            if seq < 0 or seq > 0xFFFFFFFF:
+                # rtbench writes the cycle number as a 32-bit value
+                problems.append(f"cycle marker {uid} at trace line {ev.line_no} has a sequence number (d0) "
+                                f"outside the 32-bit range: {raw_seq}")
+                continue
             if uid == cycle_start:
                 seen += 1
                 first_start_seen = True
@@ -415,6 +427,9 @@ def compute(trace: Trace, pid: int, tid: int, period_us: float,
                     raw = ev.int_param("d1")
                     if raw is None:
                         problems.append(f"cycle start marker at trace line {ev.line_no} has a malformed d1")
+                    elif raw < -(1 << 31) or raw > 0xFFFFFFFF:
+                        problems.append(f"cycle start marker at trace line {ev.line_no} has a d1 value "
+                                        f"outside the 32-bit range: {ev.params.get('d1')}")
                     else:
                         d1 = signed32(raw)
                         late.values_us.append(float(d1))

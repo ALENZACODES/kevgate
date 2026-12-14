@@ -130,6 +130,14 @@ def validate(trace, metrics, budget, problems_fail: list | None = None) -> list:
         problems.append(f"{len(outside)} matched mutex unlocks happened after the target was READY "
                         f"(first at trace line {outside[0].line_no})")
     lim = budget["budget"]
+    # The thread that issues the unlock cannot be the thread that is blocked on the
+    # same mutex. If the unlock is credited to the target, the holder's own events
+    # are missing (for example removed) and the unlock was matched to whichever
+    # thread happened to look like it was running.
+    own = [w for w in metrics.mutex_waits if w.holder is not None and w.holder == metrics.target]
+    if own and any(k in budget["budget"] for k in ("mutex_block_max_us", "priority_inversion_max_us", "unboosted_blocks_max")):
+        problems.append(f"{len(own)} mutex unlocks are credited to the blocked target thread itself, so the "
+                        f"holder's events are missing and the holder is not known (first at trace line {own[0].line_no})")
     wide = metrics.priorities_known and metrics.target_priority is not None
     if wide and any(k in lim for k in ("priority_inversion_max_us", "unboosted_blocks_max")):
         longest = max((w.inversion_us for w in metrics.mutex_waits), default=0.0)
@@ -146,27 +154,55 @@ def validate(trace, metrics, budget, problems_fail: list | None = None) -> list:
             if unk and not confirmed > float(lim["unboosted_blocks_max"]):
                 problems.append(f"{len(unk)} mutex blocks have no priority evidence for the holder boost check "
                                 f"(first at trace line {unk[0].line_no})")
-        opened = [w for w in metrics.mutex_waits if w.blocked_us is None]
-        if metrics.unfinished_waits and "mutex_block_max_us" not in lim:
+    if metrics.unfinished_waits and any(k in lim for k in ("mutex_block_max_us", "priority_inversion_max_us",
+                                                             "unboosted_blocks_max")):
+            # the wait has no end, so its blocked time and inversion time are only lower bounds
             ow = metrics.open_wait_us or 0.0
-            pim_ok = "priority_inversion_max_us" not in lim or not ow > float(lim["priority_inversion_max_us"])
-            if pim_ok:
-                problems.append(f"a mutex wait is still open at the end of the trace ({ow:.1f} us so far), and the "
-                                "budget has no mutex_block_max_us to bound it")
+            mbm = lim.get("mutex_block_max_us")
+            proven = mbm is not None and ow > float(mbm)
+            if proven:
+                problems_fail.append(f"a mutex wait is still open at the end of the trace and has already lasted "
+                                     f"{ow:.1f} us, over the {float(mbm):g} us mutex block limit")
+            else:
+                problems.append(f"a mutex wait is still open at the end of the trace ({ow:.1f} us so far), so its "
+                                "blocked time and inversion time are not known yet")
+    if (lim.get("deadline_us") is not None and "completion_misses_max" in lim and lateness_enabled(budget)
+            and trace.events):
+        last_ev = trace.events[-1].cycles
+        pending = [c for c in metrics.cycles if "end_cycles" not in c and c.get("late_us") is not None
+                   and trace.to_us(last_ev - c["start_cycles"]) + c["late_us"] <= float(lim["deadline_us"])]
+        if pending:
+            problems.append(f"cycle {pending[0]['seq']} has no end marker and has not reached the completion "
+                            "deadline yet, so it is not known whether it finishes in time")
     if "jitter_max_us" in lim and metrics.jitter.stats()["count"] == 0:
         problems.append("fewer than two cycle starts, so period jitter cannot be measured")
-    dl = lim.get("deadline_us")
-    if dl is not None and "completion_misses_max" in lim and lateness_enabled(budget):
-        last_ev = trace.events[-1].cycles if trace.events else 0
-        for c in metrics.cycles:
-            if "end_cycles" in c or c.get("late_us") is None:
-                continue
-            so_far = trace.to_us(last_ev - c["start_cycles"]) + c["late_us"]
-            if so_far > float(dl):
-                from .budget import Verdict
-                problems_fail.append(f"cycle {c['seq']} has no end marker and its response time is already "
-                                     f"{so_far:.1f} us, over the {float(dl):g} us deadline")
+    # cycles that started but have no end marker: their elapsed and response times are lower bounds
+    open_cycles = [c for c in metrics.cycles if "end_cycles" not in c and c.get("start_cycles") is not None]
+    if open_cycles and trace.events:
+        last_ev = trace.events[-1].cycles
+        el_lim = lim.get("elapsed_max_us")
+        for c in open_cycles:
+            so_far = trace.to_us(last_ev - c["start_cycles"])
+            if el_lim is not None and so_far > float(el_lim):
+                problems_fail.append(f"cycle {c['seq']} has no end marker and has already run {so_far:.1f} us, "
+                                     f"over the {float(el_lim):g} us elapsed limit")
                 break
+        else:
+            if el_lim is not None:
+                problems.append("a cycle has no end marker, so its elapsed time is not known yet")
+        resp_keys = [k for k in ("response_max_us", "response_p99_us") if k in lim]
+        if resp_keys and lateness_enabled(budget):
+            rl = min(float(lim[k]) for k in resp_keys)
+            for c in open_cycles:
+                if c.get("late_us") is None:
+                    continue
+                so_far = trace.to_us(last_ev - c["start_cycles"]) + c["late_us"]
+                if so_far > rl:
+                    problems_fail.append(f"cycle {c['seq']} has no end marker and its response time is already "
+                                         f"{so_far:.1f} us, over the {rl:g} us response limit")
+                    break
+            else:
+                problems.append("a cycle has no end marker, so its response time is not known yet")
     unresolved = [w for w in metrics.mutex_waits if not w.resolved and w.unlock_in_block]
     if unresolved:
         problems.append(f"{len(unresolved)} mutex waits could not be matched to a mutex address and unlock "
@@ -189,6 +225,14 @@ def run_check(trace_path, budget):
     over = [c["response_us"] - dl for c in metrics.cycles if c.get("response_us") is not None and dl is not None
             and c["response_us"] > dl]
     metrics.max_overrun_us = max(over) if over else 0.0
+    if dl is not None and lateness_enabled(budget) and trace.events:
+        last_ev = trace.events[-1].cycles
+        proven_open = [c for c in metrics.cycles if "end_cycles" not in c and c.get("late_us") is not None
+                       and trace.to_us(last_ev - c["start_cycles"]) + c["late_us"] > dl]
+        metrics.completion_misses += len(proven_open)
+        for c in proven_open:
+            over.append(trace.to_us(last_ev - c["start_cycles"]) + c["late_us"] - dl)
+        metrics.max_overrun_us = max(over) if over else 0.0
     proven_fail: list = []
     problems = validate(trace, metrics, budget, proven_fail)
     verdicts = evaluate(metrics, budget)
@@ -196,6 +240,15 @@ def run_check(trace_path, budget):
     d = report.as_dict(metrics, verdicts, inv, trace)
     d["inversion_mode"] = mode
     d["invalid"] = problems
+    # unfinished measurements: what is still open at the last event, as lower bounds
+    unf = {"mutex_wait_open": bool(metrics.unfinished_waits),
+           "mutex_wait_open_us": round(metrics.open_wait_us, 1) if metrics.open_wait_us is not None else None,
+           "cycles_without_end_marker": sum(1 for c in metrics.cycles if "end_cycles" not in c),
+           "mutex_blocks_with_missing_evidence": sum(
+               1 for w in metrics.mutex_waits if w.unknown_us > 0 or getattr(w, "uncertain", False)),
+           "mutex_blocks_with_unknown_holder_boost": sum(
+               1 for w in metrics.mutex_waits if w.holder is not None and getattr(w, "boost", "unknown") == "unknown")}
+    d["unfinished"] = unf
     d["lateness_checked"] = lateness_enabled(budget)
     lim = budget["budget"]
     if "priority_inversion_max_us" in lim:

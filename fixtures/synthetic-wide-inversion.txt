@@ -4,6 +4,7 @@ TRACEPRINTER version 1.02
        TRACE_VER_MAJOR:: 1
   TRACE_CYCLES_PER_SEC:: 2400000000
          TRACE_CPU_NUM:: 1
+        TRACE_NODENAME:: kevgate-synthetic
      TRACE_SYS_RELEASE:: 8.0.0
 TRACE_TRACELOGGER_ARGS:: tracelogger -w -s 4
  -- KERNEL EVENTS --

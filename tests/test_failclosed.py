@@ -74,8 +74,12 @@ class FailClosedTests(unittest.TestCase):
         loose = open(REAL_BUDGET).read().replace("expected_cycles = 2000", "").replace("min_wake_samples = 500", "")
         loose = "\n".join(l for l in loose.splitlines() if not l.startswith(("priority_inversion_max_us", "unboosted_blocks_max")))
         d = run_check(path, load_budget(self.write("loose.toml", loose)))[2]
-        self.assertNotEqual(d["result"], "INVALID")
-        self.assertTrue(any("still open" in n for n in d["edge_notes"]))
+        # Round 7: an open mutex wait is no longer a harmless edge. Its blocked
+        # time is only a lower bound, so a budget that limits mutex blocking
+        # cannot pass it.
+        self.assertIn("mutex_block_max_us", load_budget(REAL_BUDGET)["budget"])
+        self.assertEqual(d["result"], "INVALID")
+        self.assertTrue(any("still open at the end of the trace" in p for p in d["invalid"]))
 
     def test_interior_mutex_wait_without_unlock_is_invalid(self):
         lines = read("inversion.txt").splitlines()

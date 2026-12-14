@@ -1,6 +1,6 @@
 # Strict deadline profile results
 
-Budget: `budgets/deadline.toml`, the regression budget plus `deadline_us = 1000`, `deadline_misses_max = 0` and `completion_misses_max = 0`. It is optional. The regression budget `budgets/rtbench.toml` does not limit late starts or completion misses.
+Budget: `budgets/deadline.toml`, a separate profile based on the earlier regression budget (it keeps `wake_latency_p99_us = 250`), plus `deadline_us = 1000`, `deadline_misses_max = 0` and `completion_misses_max = 0`. It is optional. The regression budget `budgets/rtbench.toml` does not limit late starts or completion misses.
 
 A start miss is a cycle whose start lateness is at least 1000 us. A completion miss is a cycle whose end marker is more than 1000 us after the intended release (start marker minus start lateness). The max overrun is how far the latest completion went past 1000 us.
 

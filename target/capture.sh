@@ -23,7 +23,15 @@ TL=
 # The kernel has one global trace session, so two captures on the same target
 # must not overlap. A lock directory is created atomically; a second capture
 # waits for up to 120 seconds and then gives up.
-LOCK=/tmp/kevgate-capture.lock
+# /dev/shmem is cleared on reboot, so a lock left by a power-off does not block later captures
+if [ -d /dev/shmem ]; then
+    LOCK=/dev/shmem/kevgate-capture.lock
+else
+    LOCK=/tmp/kevgate-capture.lock
+fi
+# If a capture was killed without running its trap, the lock stays behind. Remove it
+# only when no capture.sh or tracelogger process is running:
+#   pidin | grep -E "capture.sh|tracelogger"   (nothing listed)   then   rmdir LOCK
 i=0
 until mkdir "$LOCK" 2>/dev/null; do
     i=$((i + 1))
@@ -34,13 +42,16 @@ until mkdir "$LOCK" 2>/dev/null; do
     sleep 1
 done
 cleanup() {
-    rmdir "$LOCK" 2>/dev/null || true
-    # stop tracelogger if the capture was interrupted before it finished
+    # stop and reap tracelogger before the lock is released, so the next capture
+    # cannot start while this tracelogger still owns the kernel trace session
     if [ -n "$TL" ]; then
         if kill -0 "$TL" 2>/dev/null; then
             kill "$TL" 2>/dev/null || true
         fi
+        wait "$TL" 2>/dev/null || true
+        TL=
     fi
+    rmdir "$LOCK" 2>/dev/null || true
     return 0
 }
 trap cleanup EXIT INT TERM

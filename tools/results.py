@@ -107,8 +107,8 @@ def main():
     now = load_budget(BUDGET)
     old = load_budget(OLD) if os.path.isfile(OLD) else None
     print("# Every capture, in one place\n")
-    print("This file is written by `python3 tools/results.py`. It lists every capture committed in this "
-          "repository: the reference traces, the 40 development captures, the 20 fresh validation captures, "
+    print("This file is written by `python3 tools/results.py`. It lists every trace committed in this "
+          "repository: the reference traces, the earlier run in `runs/` and the hand-run timer captures, the 40 development captures, the 20 fresh validation captures, "
           "the 21 attempts that failed before any capture, the timer experiment and the strict deadline runs. "
           "Each row gives the result recorded when the capture was committed (under the budget in force then) "
           "and the result when the same trace is checked again now, both with the old p99 budget "
@@ -173,6 +173,7 @@ def main():
     for r in dl:
         print(row(r, now, old))
     print()
+    sections.append(("Strict deadline profile runs", dl, None))
     extra = sorted(glob.glob(os.path.join(ROOT, "traces", "validation-p95", "*/")))
     if extra:
         nv = [r for r in runs("traces/validation-p95")]
@@ -182,6 +183,31 @@ def main():
             print(row(r, now, old))
         print()
         sections.append(("New validation captures (p95 budget)", nv, None))
+
+    others = []
+    for d in sorted(glob.glob(os.path.join(ROOT, "runs", "*/"))):
+        txt = sorted(glob.glob(os.path.join(d, "*.txt.gz")))
+        if txt:
+            others.append((os.path.relpath(d.rstrip("/"), ROOT), os.path.basename(d.rstrip("/")).split("-")[0],
+                           txt[0], "earlier `kevgate run` capture, kept in `runs/`"))
+    for t in sorted(glob.glob(os.path.join(ROOT, "traces", "timer-experiment", "deadline-profile-attempt",
+                                           "*", "timer.txt.gz"))):
+        others.append((os.path.relpath(os.path.dirname(t), ROOT), "recovery", t,
+                       "timer capture run by hand over ssh"))
+    if others:
+        print(f"## Other committed traces ({len(others)})\n")
+        print("These traces are committed but are not part of the sets above, so they are not counted in the "
+              "totals. The timer captures are traces of the periodic timer clock, not of the rtbench loop.\n")
+        print("| Trace | Mode | Rechecked, p99 budget | Rechecked, current budget | What it is |")
+        print("|---|---|---|---|---|")
+        for name, mode, path, what in others:
+            try:
+                ro = recheck(path, old)[0]
+                rn = recheck(path, now)[0]
+            except Exception as exc:  # traceprinter error output, not a trace
+                ro = rn = "INVALID INPUT"
+            print(f"| {name} | {mode} | {ro} | {rn} | {what} |")
+        print()
 
     print("## Totals: captures giving the expected result\n")
     print("| Set | Budget | " + " | ".join(f"{m}" for m in EXPECT) + " | Total |")
@@ -195,6 +221,8 @@ def main():
             tot = (sum(v[0] for v in c.values()), sum(v[1] for v in c.values()))
             print(f"| {label} | {bname} | " + " | ".join(cells) + f" | {tot[0]} of {tot[1]} |")
     print(f"\nCapture-step errors with no trace: {len(errs)}.")
+    print()
+    print('## Captured run files and the name change\n\nCommit feb6e4c changed 154 captured run files: 77 HTML reports and 77 manifest.json files. In the HTML reports only the author name text changed. In the manifests the only other change is the sha256 recorded for those HTML reports, which was updated so each manifest still matches its report. No trace or event data changed: every .kev.gz and .txt.gz file is byte-identical to aabb62f, and `python3 tools/check_trace_data.py aabb62f` checks this in CI. The `git_commit`, budget and source hashes in the manifests still name the commit that made each capture (aabb62f for the new validation set, earlier commits for older runs), not feb6e4c or later commits.\n')
 
 
 if __name__ == "__main__":
