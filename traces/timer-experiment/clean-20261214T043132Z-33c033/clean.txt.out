@@ -1,0 +1,31 @@
+target 26071065/2 rtbench  QNX 8.0.0 x86pc  35104 events over 4001.3 ms  wide events, priorities
+    known
+  wake_latency          n=959   p50=    41.8 us  p99=   268.1 us  max=  1569.0 us
+  start_lateness        n=2000  p50=   903.0 us  p99=  6544.2 us  max= 12215.0 us
+  period_jitter         n=1999  p50=   887.7 us  p99=  2720.9 us  max= 12130.8 us
+  cycle_elapsed         n=2000  p50=   110.5 us  p99=   197.3 us  max=  1448.6 us
+  response_time         n=2000  p50=  1016.0 us  p99=  6667.0 us  max= 12325.8 us
+  mutex_blocked         n=1     p50=   103.1 us  p99=   103.1 us  max=   103.1 us
+  post_unlock_dispatch  n=1     p50=     1.2 us  p99=     1.2 us  max=     1.2 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 769, mutex waits 1
+  cycles started without sleeping 1637 of 2000 (previous cycle ended at or after the intended
+      release, or start lateness of one period or more)
+  mutex 0x00000057e5961060, unlock call issued by 26071065/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 1 of 1 blocks; a lower
+      priority thread other than the holder ran in 0 of 1 blocks
+  platform note: 769 cycles started at least one period late; in 639 of them the scheduled
+      thread at the intended release time was 1/1 procnto-smp-instr (idle_cpu_0) at priority 0.
+      Late starts are reported, and only limited when the budget sets late_cycles_max or
+      deadline_misses_max
+
+  [FAIL] wake_latency_p99_us      measured     268.1  limit     250.0
+  [PASS] elapsed_p99_us           measured     197.3  limit     350.0
+  [PASS] mutex_block_max_us       measured     103.1  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [PASS] priority_inversion_max_us measured       0.0  limit      50.0
+  [PASS] unboosted_blocks_max     measured       0.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+
+RESULT: FAIL

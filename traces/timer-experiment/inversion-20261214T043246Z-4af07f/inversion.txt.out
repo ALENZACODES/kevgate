@@ -1,0 +1,17 @@
+target 29585433/2 rtbench  QNX 8.0.0 x86pc  54472 events over 4000.3 ms  wide events, priorities known
+  wake_latency          n=1914  p50=    43.3 us  p99=   224.2 us  max=   537.4 us
+  start_lateness        n=1918  p50=533929.5 us  p99=1067157.0 us  max=1074925.0 us
+  period_jitter         n=1917  p50=   258.1 us  p99=  2424.9 us  max=  3968.3 us
+  cycle_elapsed         n=1918  p50=   110.7 us  p99=   604.1 us  max=  1213.3 us
+  response_time         n=1918  p50=534055.8 us  p99=1067276.6 us  max=1075035.8 us
+  mutex_blocked         n=69    p50=   110.8 us  p99=  1021.4 us  max=  1098.2 us
+  post_unlock_dispatch  n=69    p50=     0.8 us  p99=     2.4 us  max=     3.6 us
+  cycles seen 1918, complete cycles 1918, cycle number gaps 0, late starts (start lateness >= period) 1917, mutex waits 69
+  cycles started without sleeping 1917 of 1918 (previous cycle ended at or after the intended release, or start lateness of one period or more)
+  mutex 0x00000045671ee060, unlock call issued by 29585433/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 0 of 69 blocks; a lower priority thread other than the holder ran in 59 of 69 blocks
+  platform note: 1917 cycles started at least one period late; in 644 of them the scheduled thread at the intended release time was 29585433/4 rtbench at priority 25. Late starts are reported, and only limited when the budget sets late_cycles_max or deadline_misses_max
+
+  [INVALID] 1918 complete cycles found, budget expects 2000
+
+RESULT: INVALID TRACE

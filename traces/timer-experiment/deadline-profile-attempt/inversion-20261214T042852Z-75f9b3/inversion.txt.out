@@ -1,0 +1,47 @@
+target 20607001/2 rtbench  QNX 8.0.0 x86pc  41765 events over 4000.6 ms  wide events, priorities
+    known
+  wake_latency          n=1349  p50=    41.5 us  p99=   161.8 us  max=   521.8 us
+  start_lateness        n=2000  p50=   539.0 us  p99=  2416.1 us  max=  3385.0 us
+  period_jitter         n=1999  p50=   472.4 us  p99=  1860.0 us  max=  3013.1 us
+  cycle_elapsed         n=2000  p50=   110.6 us  p99=   599.6 us  max=  1542.1 us
+  response_time         n=2000  p50=   654.4 us  p99=  2553.2 us  max=  3495.7 us
+  mutex_blocked         n=56    p50=   147.8 us  p99=  1181.8 us  max=  1233.2 us
+  post_unlock_dispatch  n=56    p50=     0.8 us  p99=     1.9 us  max=     1.9 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 610, mutex waits 56
+  cycles started without sleeping 983 of 2000 (previous cycle ended at or after the intended
+      release, or start lateness of one period or more)
+  mutex 0x0000002f88b00060, unlock call issued by 20607001/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 0 of 56 blocks; a lower
+      priority thread other than the holder ran in 54 of 56 blocks
+  platform note: 610 cycles started at least one period late; in 584 of them the scheduled
+      thread at the intended release time was 20607001/4 rtbench at priority 25. Late starts are
+      reported, and only limited when the budget sets late_cycles_max or deadline_misses_max
+
+  [PASS] wake_latency_p99_us      measured     161.8  limit     250.0
+  [FAIL] deadline_misses_max      measured     610.0  limit       0.0
+  [FAIL] elapsed_p99_us           measured     599.6  limit     350.0
+  [FAIL] mutex_block_max_us       measured    1233.2  limit     400.0
+  [FAIL] completion_misses_max    measured     654.0  limit       0.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  priority inversion findings are reported only; the budget sets no priority_inversion_max_us
+  deadline 1000 us: 610 late starts at or over it, 654 completions over it, largest overrun
+      2495.7 us
+  [note] priority inversion at 2060.08 ms (trace line 53018): blocked 1233 us on mutex
+      0x0000002f88b00060 whose unlock call came from 20607001/3 rtbench while 20607001/4 rtbench
+      ran 1129 us at priority 25, inversion time 1129 us
+  [note] priority inversion at 1039.93 ms (trace line 13514): blocked 1140 us on mutex
+      0x0000002f88b00060 whose unlock call came from 20607001/3 rtbench while 20607001/4 rtbench
+      ran 1037 us at priority 25, inversion time 1037 us
+  [note] priority inversion at 2327.93 ms (trace line 62191): blocked 1015 us on mutex
+      0x0000002f88b00060 whose unlock call came from 20607001/3 rtbench while 20607001/4 rtbench
+      ran 911 us at priority 25, inversion time 911 us
+  [note] priority inversion at 1823.11 ms (trace line 41066): blocked 927 us on mutex
+      0x0000002f88b00060 whose unlock call came from 20607001/3 rtbench while 20607001/4 rtbench
+      ran 821 us at priority 25, inversion time 821 us
+  [note] priority inversion at 2091.03 ms (trace line 54056): blocked 902 us on mutex
+      0x0000002f88b00060 whose unlock call came from 20607001/3 rtbench while 20607001/4 rtbench
+      ran 800 us at priority 25, inversion time 800 us
+  ... and 49 more
+
+RESULT: FAIL

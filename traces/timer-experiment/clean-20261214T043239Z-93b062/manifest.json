@@ -1,0 +1,41 @@
+{
+  "run_id": "20261214T043239Z-93b062",
+  "target": "kevgate",
+  "fault": "none",
+  "burn_us": 2000,
+  "timer": "timer",
+  "budget": "C:\\Users\\user\\kevgate-qnx\\r5\\budgets\\rtbench.toml",
+  "budget_sha256": "9310f3f56e63ea7616e7d5b1613485b6c1330175701fba14298decbc56ff6669",
+  "remote_dir": "/tmp/kevgate-20261214T043239Z-93b062",
+  "remote_out": "/dev/shmem",
+  "remote_kev": "/dev/shmem/kevgate-clean-20261214T043239Z-93b062.kev",
+  "steps": [
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\qcc.EXE' -Vgcc_ntox86_64 -O2 -Wall -Wextra -o 'runs\\timer2\\clean-20261214T043239Z-93b062\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\rtbench.c'",
+    "+ ssh kevgate 'test -d /tmp && test -d /dev/shmem && test -w /dev/shmem && command -v tracelogger >/dev/null && echo preflight-ok'",
+    "+ ssh kevgate 'mkdir -p /tmp/kevgate-20261214T043239Z-93b062'",
+    "+ scp 'runs\\timer2\\clean-20261214T043239Z-93b062\\rtbench' kevgate:/tmp/kevgate-20261214T043239Z-93b062/rtbench",
+    "+ scp 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\capture.sh' kevgate:/tmp/kevgate-20261214T043239Z-93b062/capture.sh",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T043239Z-93b062 && chmod +x rtbench capture.sh'",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T043239Z-93b062 && sh ./capture.sh none kevgate-clean-20261214T043239Z-93b062 2000 /dev/shmem timer'",
+    "+ scp kevgate:/dev/shmem/kevgate-clean-20261214T043239Z-93b062.kev 'runs\\timer2\\clean-20261214T043239Z-93b062\\clean.kev'",
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\traceprinter.EXE' -f 'runs\\timer2\\clean-20261214T043239Z-93b062\\clean.kev' -o 'runs\\timer2\\clean-20261214T043239Z-93b062\\clean.txt'"
+  ],
+  "ssh_options": [],
+  "git_commit": "7bc6b9f243701a4f749e03c446615e92a858d3c8",
+  "git_dirty": true,
+  "rtbench_sha256": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf",
+  "rtbench_source_sha256": "1d2d943666ff3433143bbe876bc38eca49c0cb5d78d3ba2de96978d3e609cdd0",
+  "result": "PASS",
+  "cleanup": "removed",
+  "exit_code": 0,
+  "files": {
+    "clean.html": "ed7e39a1c912ee2af78a59436874c6bdb7507e220029c5c749531831c30bf55e",
+    "clean.json": "67fad7a5847bc28ea92606d9fd4620d390f7210342c08ae153ab69e79fc78d26",
+    "clean.kev": "772a95d6f7705e5a4ed39d2557f755df5c805a3d6005dbd65b11c5ca77ce7f0b",
+    "clean.txt": "25eb5b5b9cdc9d07be47e66282cae793188ee6e74b24a2413669653b86a6b078",
+    "clean.txt.out": "f719bb74dc2c3d73a01b80b6f2ba8fda3873eea4d190368417efbb3ca6f5e633",
+    "clean.xml": "a2bf1a31b20d2303472dad1b54d1a86c9d97584d157f006556c754771015d3a5",
+    "rtbench": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf"
+  },
+  "hash_note": "hashes are of the files as written. If a .kev or .txt is later stored gzipped, decompress it first (gzip -dk) and then compare."
+}

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="kevgate" tests="1" failures="0" errors="1">
+  <testcase classname="kevgate" name="trace_valid"><error message="1952 complete cycles found, budget expects 2000"/></testcase>
+</testsuite>

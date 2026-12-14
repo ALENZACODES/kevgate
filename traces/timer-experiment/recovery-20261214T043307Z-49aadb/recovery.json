@@ -1,0 +1,154 @@
+{
+  "target": "30543897/2 rtbench",
+  "synthetic_trace": false,
+  "trace_file": "/dev/shmem/kevgate-recovery-20261214T043307Z-49aadb.kev",
+  "qnx_release": "8.0.0",
+  "machine": "x86pc",
+  "cycles_per_sec": 3185732514,
+  "events": 56475,
+  "cpus": [
+    0
+  ],
+  "cpu_count": 1,
+  "unparsed_lines": 0,
+  "wide_events_with_priorities": true,
+  "buffer_sequence_gaps": 0,
+  "span_us": 4001522.2,
+  "cycles_seen": 1937,
+  "completed_cycles": 1937,
+  "cycle_gaps": 0,
+  "late_cycles": 1936,
+  "late_starts_by_scheduled_thread_at_intended_release": {
+    "1/3 procnto-smp-instr (clock_cpu_0) at priority 254": 719,
+    "30543897/4 rtbench at priority 25": 639,
+    "1/1 procnto-smp-instr (idle_cpu_0) at priority 0": 425,
+    "30543897/2 rtbench at priority 40": 143,
+    "30543897/3 rtbench at priority 40": 5,
+    "30543897/3 rtbench at priority 10": 2,
+    "327701/7 io-usb-otg (usbdi_resmgr) at priority 21": 1,
+    "1/9 procnto-smp-instr (proc_pool_thread) at priority 21": 1,
+    "90123/3 devb-eide at priority 254": 1
+  },
+  "response_time": {
+    "count": 1937,
+    "min_us": 110.65,
+    "p50_us": 522130.52,
+    "p99_us": 1045243.3,
+    "max_us": 1058875.57
+  },
+  "cycles_finished_after_period": 1936,
+  "priority_inversions": 0,
+  "longest_priority_inversion_us": 0.0,
+  "foreign_markers": 0,
+  "edge_notes": [],
+  "wake_latency": {
+    "count": 1936,
+    "min_us": 0.65,
+    "p50_us": 41.83,
+    "p99_us": 161.75,
+    "max_us": 1230.87
+  },
+  "start_lateness": {
+    "count": 1937,
+    "min_us": 0.0,
+    "p50_us": 522020.0,
+    "p99_us": 1045132.72,
+    "max_us": 1058765.0
+  },
+  "period_jitter": {
+    "count": 1936,
+    "min_us": 0.25,
+    "p50_us": 297.22,
+    "p99_us": 2407.96,
+    "max_us": 3048.15
+  },
+  "cycle_elapsed": {
+    "count": 1937,
+    "min_us": 110.33,
+    "p50_us": 110.66,
+    "p99_us": 257.43,
+    "max_us": 1678.39
+  },
+  "mutex_blocked": {
+    "count": 66,
+    "min_us": 1.16,
+    "p50_us": 101.96,
+    "p99_us": 195.62,
+    "max_us": 204.95
+  },
+  "post_unlock_dispatch": {
+    "count": 66,
+    "min_us": 0.41,
+    "p50_us": 0.9,
+    "p99_us": 2.24,
+    "max_us": 2.72
+  },
+  "mutex_waits": 66,
+  "mutex_addresses": [
+    "0x0000005912f54060"
+  ],
+  "mutex_holders": [
+    "30543897/3 rtbench"
+  ],
+  "target_priority": 40,
+  "priority_inheritance": {
+    "blocks": 66,
+    "holder_ran_at_target_priority": 66,
+    "lower_priority_non_holder_ran": 0
+  },
+  "verdicts": [
+    {
+      "check": "wake_latency_p99_us",
+      "limit": 250.0,
+      "measured": 161.75,
+      "pass": true
+    },
+    {
+      "check": "elapsed_p99_us",
+      "limit": 350.0,
+      "measured": 257.43,
+      "pass": true
+    },
+    {
+      "check": "mutex_block_max_us",
+      "limit": 400.0,
+      "measured": 204.95,
+      "pass": true
+    },
+    {
+      "check": "cycle_gaps_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    },
+    {
+      "check": "priority_inversion_max_us",
+      "limit": 50.0,
+      "measured": 0.0,
+      "pass": true
+    },
+    {
+      "check": "unboosted_blocks_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    }
+  ],
+  "inversion_candidates": [],
+  "pass": false,
+  "inversion_mode": "priority",
+  "invalid": [
+    "1937 complete cycles found, budget expects 2000"
+  ],
+  "lateness_checked": true,
+  "inversion_policy": "priority inversion findings fail the run when the longest is over 50 us (priority_inversion_max_us)",
+  "inversion_limited": true,
+  "deadline_us": null,
+  "completion_misses": 0,
+  "max_overrun_us": 0.0,
+  "deadline_misses": 0,
+  "cycles_started_without_sleeping": 1936,
+  "cycles_with_known_lateness": 1937,
+  "result": "INVALID",
+  "run_id": "20261214T043307Z-49aadb"
+}

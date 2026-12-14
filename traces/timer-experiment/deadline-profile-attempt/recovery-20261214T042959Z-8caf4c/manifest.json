@@ -1,0 +1,40 @@
+{
+  "run_id": "20261214T042959Z-8caf4c",
+  "target": "kevgate",
+  "fault": "recovery",
+  "burn_us": 2000,
+  "budget": "C:\\Users\\user\\kevgate-qnx\\r5\\budgets\\deadline.toml",
+  "budget_sha256": "08b462e9cc874ab112a9ccb5368dc6dbd5931d60771b144e6e624e00ec0233e7",
+  "remote_dir": "/tmp/kevgate-20261214T042959Z-8caf4c",
+  "remote_out": "/dev/shmem",
+  "remote_kev": "/dev/shmem/kevgate-recovery-20261214T042959Z-8caf4c.kev",
+  "steps": [
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\qcc.EXE' -Vgcc_ntox86_64 -O2 -Wall -Wextra -o 'runs\\timer\\recovery-20261214T042959Z-8caf4c\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\rtbench.c'",
+    "+ ssh kevgate 'test -d /tmp && test -d /dev/shmem && test -w /dev/shmem && command -v tracelogger >/dev/null && echo preflight-ok'",
+    "+ ssh kevgate 'mkdir -p /tmp/kevgate-20261214T042959Z-8caf4c'",
+    "+ scp 'runs\\timer\\recovery-20261214T042959Z-8caf4c\\rtbench' kevgate:/tmp/kevgate-20261214T042959Z-8caf4c/rtbench",
+    "+ scp 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\capture.sh' kevgate:/tmp/kevgate-20261214T042959Z-8caf4c/capture.sh",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T042959Z-8caf4c && chmod +x rtbench capture.sh'",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T042959Z-8caf4c && sh ./capture.sh recovery kevgate-recovery-20261214T042959Z-8caf4c 2000 /dev/shmem'",
+    "+ scp kevgate:/dev/shmem/kevgate-recovery-20261214T042959Z-8caf4c.kev 'runs\\timer\\recovery-20261214T042959Z-8caf4c\\recovery.kev'",
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\traceprinter.EXE' -f 'runs\\timer\\recovery-20261214T042959Z-8caf4c\\recovery.kev' -o 'runs\\timer\\recovery-20261214T042959Z-8caf4c\\recovery.txt'"
+  ],
+  "ssh_options": [],
+  "git_commit": "7bc6b9f243701a4f749e03c446615e92a858d3c8",
+  "git_dirty": true,
+  "rtbench_sha256": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf",
+  "rtbench_source_sha256": "1d2d943666ff3433143bbe876bc38eca49c0cb5d78d3ba2de96978d3e609cdd0",
+  "result": "FAIL",
+  "cleanup": "kept (--keep-remote)",
+  "exit_code": 1,
+  "files": {
+    "recovery.html": "253b01d1a843f54897fc561ba72c99c7a4f43f40f634477e0ff6ce86a900b06e",
+    "recovery.json": "5f7c63d8e4d05660641e75a6978ed04b0f7a2273d7553fd023d9a504c1f33a23",
+    "recovery.kev": "ef39579b609c2591f232461269765d176b7edbe8b2850fe347f9394b6b34f614",
+    "recovery.txt": "f675fee3e5614a29e07f2fd2ae56aa619e21554c63e45b03f6f41d8ff69244a4",
+    "recovery.txt.out": "9cade0e837547a0c05bc819bc79ccc513d144f3a937dae92b91d2a8d5448dbbf",
+    "recovery.xml": "47dd9eb9376189bfa0c9c30298f2cd87f832884c96b93f341deffeea19f6db63",
+    "rtbench": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf"
+  },
+  "hash_note": "hashes are of the files as written. If a .kev or .txt is later stored gzipped, decompress it first (gzip -dk) and then compare."
+}

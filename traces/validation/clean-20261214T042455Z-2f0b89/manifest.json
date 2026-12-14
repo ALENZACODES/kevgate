@@ -1,0 +1,32 @@
+{
+  "run_id": "20261214T042455Z-2f0b89",
+  "target": "kevgate",
+  "fault": "none",
+  "burn_us": 2000,
+  "budget": "C:\\Users\\user\\kevgate-qnx\\r5\\budgets\\rtbench.toml",
+  "budget_sha256": "9310f3f56e63ea7616e7d5b1613485b6c1330175701fba14298decbc56ff6669",
+  "remote_dir": "/tmp/kevgate-20261214T042455Z-2f0b89",
+  "remote_out": "/dev/shmem",
+  "remote_kev": "/dev/shmem/kevgate-clean-20261214T042455Z-2f0b89.kev",
+  "steps": [
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\qcc.EXE' -Vgcc_ntox86_64 -O2 -Wall -Wextra -o 'runs\\validation\\clean-20261214T042455Z-2f0b89\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\rtbench.c'",
+    "+ ssh kevgate 'test -d /tmp && test -d /dev/shmem && test -w /dev/shmem && command -v tracelogger >/dev/null && echo preflight-ok'",
+    "+ ssh kevgate 'mkdir -p /tmp/kevgate-20261214T042455Z-2f0b89'",
+    "+ scp 'runs\\validation\\clean-20261214T042455Z-2f0b89\\rtbench' kevgate:/tmp/kevgate-20261214T042455Z-2f0b89/rtbench",
+    "+ scp 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\capture.sh' kevgate:/tmp/kevgate-20261214T042455Z-2f0b89/capture.sh",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T042455Z-2f0b89 && chmod +x rtbench capture.sh'",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T042455Z-2f0b89 && sh ./capture.sh none kevgate-clean-20261214T042455Z-2f0b89 2000 /dev/shmem'"
+  ],
+  "ssh_options": [],
+  "git_commit": "7bc6b9f243701a4f749e03c446615e92a858d3c8",
+  "git_dirty": true,
+  "rtbench_sha256": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf",
+  "rtbench_source_sha256": "1d2d943666ff3433143bbe876bc38eca49c0cb5d78d3ba2de96978d3e609cdd0",
+  "result": "ERROR: Command '['ssh', 'kevgate', 'cd /tmp/kevgate-20261214T042455Z-2f0b89 && sh ./capture.sh none kevgate-clean-20261214T042455Z-2f0b89 2000 /dev/shmem']' returned non-zero exit status 1.",
+  "cleanup": "removed",
+  "exit_code": 2,
+  "files": {
+    "rtbench": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf"
+  },
+  "hash_note": "hashes are of the files as written. If a .kev or .txt is later stored gzipped, decompress it first (gzip -dk) and then compare."
+}

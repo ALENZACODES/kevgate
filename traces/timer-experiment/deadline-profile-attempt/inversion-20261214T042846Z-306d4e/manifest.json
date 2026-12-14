@@ -1,0 +1,40 @@
+{
+  "run_id": "20261214T042846Z-306d4e",
+  "target": "kevgate",
+  "fault": "inversion",
+  "burn_us": 2000,
+  "budget": "C:\\Users\\user\\kevgate-qnx\\r5\\budgets\\deadline.toml",
+  "budget_sha256": "08b462e9cc874ab112a9ccb5368dc6dbd5931d60771b144e6e624e00ec0233e7",
+  "remote_dir": "/tmp/kevgate-20261214T042846Z-306d4e",
+  "remote_out": "/dev/shmem",
+  "remote_kev": "/dev/shmem/kevgate-inversion-20261214T042846Z-306d4e.kev",
+  "steps": [
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\qcc.EXE' -Vgcc_ntox86_64 -O2 -Wall -Wextra -o 'runs\\timer\\inversion-20261214T042846Z-306d4e\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\rtbench.c'",
+    "+ ssh kevgate 'test -d /tmp && test -d /dev/shmem && test -w /dev/shmem && command -v tracelogger >/dev/null && echo preflight-ok'",
+    "+ ssh kevgate 'mkdir -p /tmp/kevgate-20261214T042846Z-306d4e'",
+    "+ scp 'runs\\timer\\inversion-20261214T042846Z-306d4e\\rtbench' kevgate:/tmp/kevgate-20261214T042846Z-306d4e/rtbench",
+    "+ scp 'C:\\Users\\user\\kevgate-qnx\\r5\\target\\capture.sh' kevgate:/tmp/kevgate-20261214T042846Z-306d4e/capture.sh",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T042846Z-306d4e && chmod +x rtbench capture.sh'",
+    "+ ssh kevgate 'cd /tmp/kevgate-20261214T042846Z-306d4e && sh ./capture.sh inversion kevgate-inversion-20261214T042846Z-306d4e 2000 /dev/shmem'",
+    "+ scp kevgate:/dev/shmem/kevgate-inversion-20261214T042846Z-306d4e.kev 'runs\\timer\\inversion-20261214T042846Z-306d4e\\inversion.kev'",
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\traceprinter.EXE' -f 'runs\\timer\\inversion-20261214T042846Z-306d4e\\inversion.kev' -o 'runs\\timer\\inversion-20261214T042846Z-306d4e\\inversion.txt'"
+  ],
+  "ssh_options": [],
+  "git_commit": "7bc6b9f243701a4f749e03c446615e92a858d3c8",
+  "git_dirty": true,
+  "rtbench_sha256": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf",
+  "rtbench_source_sha256": "1d2d943666ff3433143bbe876bc38eca49c0cb5d78d3ba2de96978d3e609cdd0",
+  "result": "FAIL",
+  "cleanup": "kept (--keep-remote)",
+  "exit_code": 1,
+  "files": {
+    "inversion.html": "d704c42db7f780b44a76446ca77f6c7bdcb3411aae2ca1d3ec255d06d7b68bd5",
+    "inversion.json": "ce9b1ef7492f0ab37a9731315e87b1bd9eaae4902640a25a6dbaf4b0607ae721",
+    "inversion.kev": "34b3944f64ac4263d69439fbf95a8a88058cace505991947b81fd889e0046916",
+    "inversion.txt": "6698e818dd5cb5d87610f4da387ce3cf8182efcb0d02d6722b7eb66d327f96e0",
+    "inversion.txt.out": "7f823c3cee3f44a0127d4f75389835d20ccf55d998471a85f60e544eb347d963",
+    "inversion.xml": "c1c6b42222f38779f59f45188fd5504b34e2ca632dedbafe24537ad72952accb",
+    "rtbench": "8c7033e4724bb910fffbb80423aba0072c601db6743cea236cb1de829bddabaf"
+  },
+  "hash_note": "hashes are of the files as written. If a .kev or .txt is later stored gzipped, decompress it first (gzip -dk) and then compare."
+}

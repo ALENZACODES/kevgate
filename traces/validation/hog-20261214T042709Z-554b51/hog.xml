@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="kevgate" tests="7" failures="1" errors="0">
+  <testcase classname="kevgate" name="wake_latency_p99_us"><failure message="wake_latency_p99_us 520.2 over limit 250.0"/></testcase>
+  <testcase classname="kevgate" name="elapsed_p99_us"></testcase>
+  <testcase classname="kevgate" name="mutex_block_max_us"></testcase>
+  <testcase classname="kevgate" name="cycle_gaps_max"></testcase>
+  <testcase classname="kevgate" name="priority_inversion_max_us"></testcase>
+  <testcase classname="kevgate" name="unboosted_blocks_max"></testcase>
+  <testcase classname="kevgate" name="priority_inversion"></testcase>
+</testsuite>

@@ -1,0 +1,28 @@
+target 29265945/2 rtbench  QNX 8.0.0 x86pc  48100 events over 4001.2 ms  wide events, priorities
+    known
+  wake_latency          n=1999  p50=    41.9 us  p99=   139.1 us  max=  6282.0 us
+  start_lateness        n=2000  p50= 18302.0 us  p99= 89121.0 us  max= 89449.0 us
+  period_jitter         n=1999  p50=    33.2 us  p99=  1155.3 us  max= 30233.7 us
+  cycle_elapsed         n=2000  p50=   110.6 us  p99=   235.3 us  max=  1103.3 us
+  response_time         n=2000  p50= 18414.3 us  p99= 89231.6 us  max= 89607.9 us
+  mutex_blocked         n=0     p50=     0.0 us  p99=     0.0 us  max=     0.0 us
+  post_unlock_dispatch  n=0     p50=     0.0 us  p99=     0.0 us  max=     0.0 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 1984, mutex waits 0
+  cycles started without sleeping 1984 of 2000 (previous cycle ended at or after the intended
+      release, or start lateness of one period or more)
+  platform note: 1984 cycles started at least one period late; in 914 of them the scheduled
+      thread at the intended release time was 1/3 procnto-smp-instr (clock_cpu_0) at priority
+      254. Late starts are reported, and only limited when the budget sets late_cycles_max or
+      deadline_misses_max
+
+  [PASS] wake_latency_p99_us      measured     139.1  limit     250.0
+  [PASS] elapsed_p99_us           measured     235.3  limit     350.0
+  [PASS] mutex_block_max_us       measured       0.0  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [PASS] priority_inversion_max_us measured       0.0  limit      50.0
+  [PASS] unboosted_blocks_max     measured       0.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+
+RESULT: PASS

@@ -7,7 +7,7 @@ Two capture sets:
 - `clean.txt`, `hog.txt`, `inversion.txt`: captured with `tracelogger -s 4` (fast events, no thread priorities).
 - `wide-clean.txt`, `wide-hog.txt`, `wide-inversion.txt`, `wide-recovery.txt`: captured later with `tracelogger -w -s 4` (wide events, thread priorities recorded), with the updated rtbench. `wide-recovery.txt` uses the new recovery mode.
 
-Each trace is 2,000 cycles at a 1 ms period, about 4 s of kernel events.
+Each trace is 2,000 cycles requested at a 1 ms period, about 4 s of kernel events.
 
 Priority inheritance evidence, from the wide traces (printed by `kevgate check`):
 
@@ -23,7 +23,7 @@ Repeated runs with the budget unchanged, see `MATRIX.md`:
 | inversion | 10 | 0 | 10 | 0 |
 | recovery | 10 | 10 | 0 | 0 |
 
-These are the same 40 captures, checked again with the current code. Clean passed 10 of 10, hog failed 10 of 10, inversion failed 10 of 10 and recovery passed 10 of 10. With the previous version inversion failed 9 of 10: in `r3_inversion_3` the longest mutex block was 369 us, under the 400 us limit. That run has 16 blocks with a priority inversion in the thread states, so it now fails.
+These are the same 40 captures, checked again with the current code. Clean passed 10 of 10, hog failed 10 of 10, inversion failed 10 of 10 and recovery passed 10 of 10. With the previous version inversion failed 9 of 10: in `r3_inversion_3` the longest mutex block was 369 us, under the 400 us limit. That run has 16 blocks with a priority inversion in the thread states, the longest 267 us, so it now fails on `priority_inversion_max_us = 50` and `unboosted_blocks_max = 0`. The change from 9 of 10 to 10 of 10 is partly a change in the verdict rule: the budget now owns the verdict. These 40 captures are the development set. The fresh validation set is in `validation/VALIDATION.md`.
 
 Holder boost across the repeated runs: in all 10 inversion runs the holder ran at the target priority 40 in 0 of the blocks (31 to 54 blocks per run). In all 10 recovery runs the holder ran at priority 40 in every block (32 to 49 blocks per run). Priority inversion blocks (inversion_us above zero): 15 to 47 per inversion run, 0 in every recovery run, and 0 in every clean and hog run.
 
@@ -64,7 +64,7 @@ What this says about the limits in `budgets/rtbench.toml`:
 
 rtbench writes how late each cycle started into d1 of marker 100, and kevgate reads d1 as a signed number. In `clean.txt`, 61 of the 2,000 cycles started at least one full period (1 ms) late, and the median start lateness is 624 us. The cycle numbers have no gaps, so no cycle was skipped, but "no gaps" does not mean the loop kept its deadlines.
 
-There are two causes in these traces.
+Two observations may help explain the late starts.
 
 1. The loop, which requests a 1 ms period, wakes on the system tick, which defaults to 1 ms. rtbench tried to change the tick to 100 us with `ClockPeriod()`, and QNX 8.0 returned "Not supported". This is QNX 8.0 behaviour, not something caused by the VM: in QNX 8.0 `ClockPeriod()` can only read the tick size, and changing it at run time is no longer supported (QNX SDP 8.0 migration guide, "Changing the clock period"). The tick size is set at boot with the `procnto -C` option. In `clean.txt` the scheduled thread at the intended release time was the idle thread in 53 of the 61 late starts.
 2. In the runs with the priority 25 interferer, that thread was often the scheduled thread at the intended release time: 348 of 351 late starts in `wide-recovery.txt` and 465 of 475 in `inversion.txt`. In `wide-recovery.txt`, the trace has 0.06 interrupt event records per ms of CPU time while the priority 25 thread ran, against 0.83 per ms while the idle thread ran. This is a count of records in the trace, not a measurement of interrupt delivery delay, and the reason for the difference was not established. kevgate prints the scheduled thread at the intended release time of each late start as a platform note.

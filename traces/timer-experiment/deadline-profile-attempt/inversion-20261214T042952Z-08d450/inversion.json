@@ -1,0 +1,1403 @@
+{
+  "target": "23957529/2 rtbench",
+  "synthetic_trace": false,
+  "trace_file": "/dev/shmem/kevgate-inversion-20261214T042952Z-08d450.kev",
+  "qnx_release": "8.0.0",
+  "machine": "x86pc",
+  "cycles_per_sec": 3185732514,
+  "events": 43034,
+  "cpus": [
+    0
+  ],
+  "cpu_count": 1,
+  "unparsed_lines": 0,
+  "wide_events_with_priorities": true,
+  "buffer_sequence_gaps": 0,
+  "span_us": 4000638.7,
+  "cycles_seen": 2000,
+  "completed_cycles": 2000,
+  "cycle_gaps": 0,
+  "late_cycles": 415,
+  "late_starts_by_scheduled_thread_at_intended_release": {
+    "23957529/4 rtbench at priority 25": 406,
+    "1/1 procnto-smp-instr (idle_cpu_0) at priority 0": 5,
+    "1/3 procnto-smp-instr (clock_cpu_0) at priority 254": 2,
+    "1/8 procnto-smp-instr (proc_pool_thread) at priority 21": 1,
+    "23957529/2 rtbench at priority 40": 1
+  },
+  "response_time": {
+    "count": 2000,
+    "min_us": 110.3,
+    "p50_us": 392.73,
+    "p99_us": 2333.11,
+    "max_us": 3256.57
+  },
+  "cycles_finished_after_period": 536,
+  "priority_inversions": 57,
+  "longest_priority_inversion_us": 855.0,
+  "foreign_markers": 0,
+  "edge_notes": [],
+  "wake_latency": {
+    "count": 1535,
+    "min_us": 0.47,
+    "p50_us": 41.3,
+    "p99_us": 153.03,
+    "max_us": 661.01
+  },
+  "start_lateness": {
+    "count": 2000,
+    "min_us": 0.0,
+    "p50_us": 280.0,
+    "p99_us": 2195.03,
+    "max_us": 2754.0
+  },
+  "period_jitter": {
+    "count": 1999,
+    "min_us": 0.13,
+    "p50_us": 382.51,
+    "p99_us": 1806.95,
+    "max_us": 2419.25
+  },
+  "cycle_elapsed": {
+    "count": 2000,
+    "min_us": 110.28,
+    "p50_us": 110.57,
+    "p99_us": 818.45,
+    "max_us": 1323.57
+  },
+  "mutex_blocked": {
+    "count": 57,
+    "min_us": 104.01,
+    "p50_us": 155.6,
+    "p99_us": 947.69,
+    "max_us": 963.02
+  },
+  "post_unlock_dispatch": {
+    "count": 57,
+    "min_us": 0.35,
+    "p50_us": 0.75,
+    "p99_us": 1.7,
+    "max_us": 1.82
+  },
+  "mutex_waits": 57,
+  "mutex_addresses": [
+    "0x00000028c066d060"
+  ],
+  "mutex_holders": [
+    "23957529/3 rtbench"
+  ],
+  "target_priority": 40,
+  "priority_inheritance": {
+    "blocks": 57,
+    "holder_ran_at_target_priority": 0,
+    "lower_priority_non_holder_ran": 57
+  },
+  "verdicts": [
+    {
+      "check": "wake_latency_p99_us",
+      "limit": 250.0,
+      "measured": 153.03,
+      "pass": true
+    },
+    {
+      "check": "deadline_misses_max",
+      "limit": 0.0,
+      "measured": 415.0,
+      "pass": false
+    },
+    {
+      "check": "elapsed_p99_us",
+      "limit": 350.0,
+      "measured": 818.45,
+      "pass": false
+    },
+    {
+      "check": "mutex_block_max_us",
+      "limit": 400.0,
+      "measured": 963.02,
+      "pass": false
+    },
+    {
+      "check": "completion_misses_max",
+      "limit": 0.0,
+      "measured": 536.0,
+      "pass": false
+    },
+    {
+      "check": "cycle_gaps_max",
+      "limit": 0.0,
+      "measured": 0.0,
+      "pass": true
+    }
+  ],
+  "inversion_candidates": [
+    {
+      "at_us": 1624211.7,
+      "wait_us": 963.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 37640,
+      "inversion_us": 855.0,
+      "holder_ready_us": 963.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 855.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2675069.5,
+      "wait_us": 935.7,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 78698,
+      "inversion_us": 828.7,
+      "holder_ready_us": 935.7,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 828.7,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2438034.8,
+      "wait_us": 901.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 66084,
+      "inversion_us": 799.0,
+      "holder_ready_us": 901.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 799.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2953222.2,
+      "wait_us": 898.6,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 88214,
+      "inversion_us": 796.7,
+      "holder_ready_us": 898.6,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 796.7,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1552107.2,
+      "wait_us": 893.4,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 35027,
+      "inversion_us": 789.8,
+      "holder_ready_us": 893.4,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 789.8,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1521104.2,
+      "wait_us": 863.8,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 34018,
+      "inversion_us": 761.9,
+      "holder_ready_us": 863.8,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 761.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2572019.7,
+      "wait_us": 858.6,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 75060,
+      "inversion_us": 756.2,
+      "holder_ready_us": 858.6,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 756.2,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1830183.9,
+      "wait_us": 847.6,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 44894,
+      "inversion_us": 744.1,
+      "holder_ready_us": 847.6,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 744.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1727112.8,
+      "wait_us": 843.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 41103,
+      "inversion_us": 738.2,
+      "holder_ready_us": 843.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 738.2,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2067174.4,
+      "wait_us": 807.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 53149,
+      "inversion_us": 704.1,
+      "holder_ready_us": 807.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 704.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1933192.3,
+      "wait_us": 780.4,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 48471,
+      "inversion_us": 678.9,
+      "holder_ready_us": 780.4,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 678.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1212197.0,
+      "wait_us": 772.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 19466,
+      "inversion_us": 667.1,
+      "holder_ready_us": 772.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 667.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1284223.5,
+      "wait_us": 764.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 21961,
+      "inversion_us": 662.1,
+      "holder_ready_us": 764.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 662.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1140251.5,
+      "wait_us": 738.8,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 16972,
+      "inversion_us": 636.7,
+      "holder_ready_us": 738.8,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 636.7,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1490197.4,
+      "wait_us": 734.4,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 29040,
+      "inversion_us": 632.3,
+      "holder_ready_us": 734.4,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 632.3,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2747206.7,
+      "wait_us": 734.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 81089,
+      "inversion_us": 630.5,
+      "holder_ready_us": 734.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 630.5,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1387222.1,
+      "wait_us": 707.5,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 25443,
+      "inversion_us": 605.5,
+      "holder_ready_us": 707.5,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 605.5,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2170257.1,
+      "wait_us": 702.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 56679,
+      "inversion_us": 598.0,
+      "holder_ready_us": 702.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 598.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2984177.0,
+      "wait_us": 685.5,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 89522,
+      "inversion_us": 583.4,
+      "holder_ready_us": 685.5,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 583.4,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2366012.0,
+      "wait_us": 687.3,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 63585,
+      "inversion_us": 581.0,
+      "holder_ready_us": 687.3,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 581.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2850174.5,
+      "wait_us": 673.3,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 84683,
+      "inversion_us": 570.6,
+      "holder_ready_us": 673.3,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 570.6,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2201171.6,
+      "wait_us": 670.6,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 57748,
+      "inversion_us": 568.8,
+      "holder_ready_us": 670.6,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 568.8,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2304310.1,
+      "wait_us": 657.8,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 61425,
+      "inversion_us": 554.9,
+      "holder_ready_us": 657.8,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 554.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2541491.3,
+      "wait_us": 494.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 73920,
+      "inversion_us": 392.5,
+      "holder_ready_us": 494.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 392.5,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1026577.4,
+      "wait_us": 322.8,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 13026,
+      "inversion_us": 219.1,
+      "holder_ready_us": 322.8,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 219.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1098729.2,
+      "wait_us": 252.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 15544,
+      "inversion_us": 148.6,
+      "holder_ready_us": 252.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 148.6,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1170781.2,
+      "wait_us": 178.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 17999,
+      "inversion_us": 76.9,
+      "holder_ready_us": 178.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 76.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1861170.1,
+      "wait_us": 158.5,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 45925,
+      "inversion_us": 53.0,
+      "holder_ready_us": 158.5,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 53.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2706037.5,
+      "wait_us": 155.6,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 79694,
+      "inversion_us": 51.3,
+      "holder_ready_us": 155.6,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 51.3,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1655111.7,
+      "wait_us": 151.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 38616,
+      "inversion_us": 46.5,
+      "holder_ready_us": 151.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 46.5,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2881113.8,
+      "wait_us": 150.1,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 85772,
+      "inversion_us": 46.4,
+      "holder_ready_us": 150.1,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 46.4,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1418151.5,
+      "wait_us": 151.1,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 26610,
+      "inversion_us": 46.3,
+      "holder_ready_us": 151.1,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 46.3,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2262956.1,
+      "wait_us": 149.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 59997,
+      "inversion_us": 45.3,
+      "holder_ready_us": 149.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 45.3,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2912021.7,
+      "wait_us": 147.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 86848,
+      "inversion_us": 44.2,
+      "holder_ready_us": 147.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 44.2,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2778107.8,
+      "wait_us": 147.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 82161,
+      "inversion_us": 43.9,
+      "holder_ready_us": 147.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 43.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1315153.4,
+      "wait_us": 147.6,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 23024,
+      "inversion_us": 43.7,
+      "holder_ready_us": 147.6,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 43.7,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1243042.7,
+      "wait_us": 146.7,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 20505,
+      "inversion_us": 43.3,
+      "holder_ready_us": 146.7,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 43.3,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1449048.7,
+      "wait_us": 108.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 27584,
+      "inversion_us": 5.0,
+      "holder_ready_us": 108.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 5.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2026001.0,
+      "wait_us": 107.7,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 51637,
+      "inversion_us": 4.2,
+      "holder_ready_us": 107.7,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 4.2,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1789097.6,
+      "wait_us": 106.4,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 43416,
+      "inversion_us": 4.1,
+      "holder_ready_us": 106.4,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 4.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2499948.4,
+      "wait_us": 106.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 68558,
+      "inversion_us": 4.1,
+      "holder_ready_us": 106.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 4.1,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2335178.2,
+      "wait_us": 106.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 62419,
+      "inversion_us": 4.0,
+      "holder_ready_us": 106.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 4.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2129004.1,
+      "wait_us": 106.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 55247,
+      "inversion_us": 3.9,
+      "holder_ready_us": 106.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2098174.9,
+      "wait_us": 106.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 54143,
+      "inversion_us": 3.8,
+      "holder_ready_us": 106.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.8,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1995090.0,
+      "wait_us": 106.4,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 50528,
+      "inversion_us": 3.8,
+      "holder_ready_us": 106.4,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.8,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1583035.9,
+      "wait_us": 106.1,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 36038,
+      "inversion_us": 3.6,
+      "holder_ready_us": 106.1,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.6,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1685934.0,
+      "wait_us": 105.2,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 39659,
+      "inversion_us": 3.6,
+      "holder_ready_us": 105.2,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.6,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2469346.7,
+      "wait_us": 104.7,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 67211,
+      "inversion_us": 3.2,
+      "holder_ready_us": 104.7,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.2,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1757949.6,
+      "wait_us": 104.7,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 42305,
+      "inversion_us": 3.2,
+      "holder_ready_us": 104.7,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.2,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2808974.6,
+      "wait_us": 104.8,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 83224,
+      "inversion_us": 3.0,
+      "holder_ready_us": 104.8,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 3.0,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1964177.4,
+      "wait_us": 104.9,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 49507,
+      "inversion_us": 2.9,
+      "holder_ready_us": 104.9,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.9,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2603519.8,
+      "wait_us": 105.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 76032,
+      "inversion_us": 2.8,
+      "holder_ready_us": 105.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.8,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1345998.6,
+      "wait_us": 104.5,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 24074,
+      "inversion_us": 2.8,
+      "holder_ready_us": 104.5,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.8,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2231894.3,
+      "wait_us": 104.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 58764,
+      "inversion_us": 2.6,
+      "holder_ready_us": 104.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.6,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2633862.6,
+      "wait_us": 104.0,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 77163,
+      "inversion_us": 2.6,
+      "holder_ready_us": 104.0,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.6,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 2396898.8,
+      "wait_us": 104.2,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 64610,
+      "inversion_us": 2.5,
+      "holder_ready_us": 104.2,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.5,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "at_us": 1892000.7,
+      "wait_us": 104.1,
+      "kind": "inversion",
+      "mutex": "0x00000028c066d060",
+      "holder": "23957529/3 rtbench",
+      "holder_priorities": [
+        10
+      ],
+      "trace_line": 46906,
+      "inversion_us": 2.4,
+      "holder_ready_us": 104.1,
+      "ran_meanwhile": [
+        {
+          "thread": "23957529/4 rtbench",
+          "us": 2.4,
+          "priorities": [
+            25
+          ]
+        }
+      ]
+    }
+  ],
+  "pass": false,
+  "inversion_mode": "priority",
+  "invalid": [],
+  "lateness_checked": true,
+  "inversion_policy": "priority inversion findings are reported only; the budget sets no priority_inversion_max_us",
+  "inversion_limited": false,
+  "deadline_us": 1000,
+  "completion_misses": 536,
+  "max_overrun_us": 2256.6,
+  "deadline_misses": 415,
+  "cycles_started_without_sleeping": 849,
+  "cycles_with_known_lateness": 2000,
+  "result": "FAIL",
+  "run_id": "20261214T042952Z-08d450"
+}

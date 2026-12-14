@@ -1,0 +1,32 @@
+target 19599385/2 rtbench  QNX 8.0.0 x86pc  33044 events over 4000.3 ms  wide events, priorities
+    known
+  wake_latency          n=815   p50=    41.4 us  p99=   950.1 us  max=  3645.9 us
+  start_lateness        n=2000  p50=   962.0 us  p99= 36923.8 us  max= 48497.0 us
+  period_jitter         n=1999  p50=   888.3 us  p99=  4166.5 us  max= 48434.7 us
+  cycle_elapsed         n=2000  p50=   110.5 us  p99=   346.9 us  max=  3261.5 us
+  response_time         n=2000  p50=  1076.6 us  p99= 37034.5 us  max= 48607.7 us
+  mutex_blocked         n=1     p50=     1.7 us  p99=     1.7 us  max=     1.7 us
+  post_unlock_dispatch  n=1     p50=     0.8 us  p99=     0.8 us  max=     0.8 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 920, mutex waits 1
+  cycles started without sleeping 1696 of 2000 (previous cycle ended at or after the intended
+      release, or start lateness of one period or more)
+  mutex 0x00000041789d0060, unlock call issued by 19599385/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 1 of 1 blocks; a lower
+      priority thread other than the holder ran in 0 of 1 blocks
+  platform note: 920 cycles started at least one period late; in 760 of them the scheduled
+      thread at the intended release time was 1/1 procnto-smp-instr (idle_cpu_0) at priority 0.
+      Late starts are reported, and only limited when the budget sets late_cycles_max or
+      deadline_misses_max
+
+  [FAIL] wake_latency_p99_us      measured     950.1  limit     250.0
+  [FAIL] deadline_misses_max      measured     920.0  limit       0.0
+  [PASS] elapsed_p99_us           measured     346.9  limit     350.0
+  [PASS] mutex_block_max_us       measured       1.7  limit     400.0
+  [FAIL] completion_misses_max    measured    1191.0  limit       0.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  priority inversion findings are reported only; the budget sets no priority_inversion_max_us
+  deadline 1000 us: 920 late starts at or over it, 1191 completions over it, largest overrun
+      47607.7 us
+
+RESULT: FAIL

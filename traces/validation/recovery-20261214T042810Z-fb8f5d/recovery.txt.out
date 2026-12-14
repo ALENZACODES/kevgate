@@ -1,0 +1,30 @@
+target 18563097/2 rtbench  QNX 8.0.0 x86pc  41129 events over 4004.8 ms  wide events, priorities
+    known
+  wake_latency          n=1315  p50=    41.9 us  p99=   133.5 us  max=   597.5 us
+  start_lateness        n=2000  p50=   667.0 us  p99=  2554.1 us  max=  3647.0 us
+  period_jitter         n=1999  p50=   754.6 us  p99=  1993.9 us  max=  3096.2 us
+  cycle_elapsed         n=2000  p50=   110.6 us  p99=   242.4 us  max=  1291.1 us
+  response_time         n=2000  p50=   781.4 us  p99=  2692.3 us  max=  3757.5 us
+  mutex_blocked         n=55    p50=   102.3 us  p99=   178.8 us  max=   225.1 us
+  post_unlock_dispatch  n=55    p50=     1.0 us  p99=     2.4 us  max=     2.6 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 639, mutex waits 55
+  cycles started without sleeping 1033 of 2000 (previous cycle ended at or after the intended
+      release, or start lateness of one period or more)
+  mutex 0x00000046e4bc1060, unlock call issued by 18563097/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 55 of 55 blocks; a lower
+      priority thread other than the holder ran in 0 of 55 blocks
+  platform note: 639 cycles started at least one period late; in 593 of them the scheduled
+      thread at the intended release time was 18563097/4 rtbench at priority 25. Late starts are
+      reported, and only limited when the budget sets late_cycles_max or deadline_misses_max
+
+  [PASS] wake_latency_p99_us      measured     133.5  limit     250.0
+  [PASS] elapsed_p99_us           measured     242.4  limit     350.0
+  [PASS] mutex_block_max_us       measured     225.1  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [PASS] priority_inversion_max_us measured       0.0  limit      50.0
+  [PASS] unboosted_blocks_max     measured       0.0  limit       0.0
+  priority inversion findings fail the run when the longest is over 50 us
+      (priority_inversion_max_us)
+
+RESULT: PASS
