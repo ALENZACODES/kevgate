@@ -384,4 +384,5 @@ On Windows use `py -m kevgate run ...`. It builds rtbench with qcc (or deploys `
 | ssh or scp fails with the VM | This VM needed `-o Ciphers=aes128-ctr -o MACs=hmac-sha2-256`; pass them with `--ssh-opt`. |
 | Result INVALID, "expects 2000" | The capture is incomplete: the trace window ended before rtbench finished, or the run was slower than the window. |
 | Result INVALID, "no thread priorities" | The budget checks priority inversion, but the trace was captured without `-w`. Capture with `tracelogger -w`. |
+| `capture.sh` prints "another capture holds /tmp/kevgate-capture.lock, giving up" | A capture that was killed left its lock directory behind. Check that no capture is running with `pidin | grep -E "capture.sh|tracelogger"`. If nothing is listed, remove it with `rmdir /tmp/kevgate-capture.lock`. |
 | Result CONFIG ERROR, exit 3 | Read the message: a missing `lateness_in_d1`, a wrong type, or identical start and end event ids. |
