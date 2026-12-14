@@ -98,6 +98,7 @@
   "priority_inheritance": {
     "blocks": 35,
     "holder_ran_at_target_priority": 0,
+    "holder_boost_unknown": 0,
     "lower_priority_non_holder_ran": 27
   },
   "verdicts": [
@@ -751,6 +752,13 @@
   "pass": false,
   "inversion_mode": "priority",
   "invalid": [],
+  "unfinished": {
+    "mutex_wait_open": false,
+    "mutex_wait_open_us": null,
+    "cycles_without_end_marker": 0,
+    "mutex_blocks_with_missing_evidence": 0,
+    "mutex_blocks_with_unknown_holder_boost": 0
+  },
   "lateness_checked": true,
   "inversion_policy": "priority inversion findings fail the run when the longest is over 50 us (priority_inversion_max_us)",
   "inversion_limited": true,
@@ -758,7 +766,7 @@
   "completion_misses": 0,
   "max_overrun_us": 0.0,
   "deadline_misses": 0,
-  "cycles_started_without_sleeping": 1008,
+  "cycles_started_without_sleeping": 1043,
   "cycles_with_known_lateness": 1999,
   "result": "FAIL",
   "trace_sha256": "f57ca9dbf1ada1eeda52ce30e1e473c6d7f8c03b2038756865d43912349109ee",
