@@ -13,43 +13,50 @@ REAL_BUDGET = os.path.join(ROOT, "budgets", "rtbench.toml")
 TRACES = os.path.join(ROOT, "traces")
 FIX = os.path.join(ROOT, "fixtures")
 
-# Lines copied from the QNX SDP 8.0 SAT guide example output
-# ("Inserting a simple user event"), used to pin the parser to the real format.
+# Lines taken from our own real trace traces/clean.txt (QNX 8.0 traceprinter 1.02 output).
 DOC_SAMPLE = """TRACEPRINTER version 1.02
 TRACEPARSER LIBRARY version 1.02
  -- HEADER FILE INFORMATION -- 
-       TRACE_FILE_NAME:: usr_event_simple.kev
-  TRACE_CYCLES_PER_SEC:: 736629000
+            TRACE_DATE:: Sun Dec 13 19:57:50 2026
+       TRACE_VER_MAJOR:: 2
+       TRACE_VER_MINOR:: 01
+   TRACE_LITTLE_ENDIAN:: TRUE
+        TRACE_ENCODING:: 16 byte events
+       TRACE_BOOT_DATE:: Sun Dec 13 19:49:30 2026
+  TRACE_CYCLES_PER_SEC:: 3185732514
          TRACE_CPU_NUM:: 1
          TRACE_SYSNAME:: QNX
+        TRACE_NODENAME:: kevgate
+     TRACE_SYS_RELEASE:: 8.0.0
+     TRACE_SYS_VERSION:: 2026/10/30-09:10:05EDT
+         TRACE_MACHINE:: x86pc
+  TRACE_KERNEL_VERSION:: 2.8.0
+     TRACE_SYSPAGE_LEN:: 2192
+       TRACE_FILE_NAME:: /tmp/clean1.kev
+TRACE_TRACELOGGER_ARGS:: tracelogger -s 4 -f /tmp/clean1.kev
  -- KERNEL EVENTS -- 
-t:0x254620e4 CPU:00 CONTROL: BUFFER sequence = 54, num_events = 714
-t:0x25496c81 CPU:00 PROCESS :PROCCREATE_NAME
-                      ppid:426022
-                       pid:1810480
-                      name:./usr_event_simple
-t:0x2549701a CPU:00 THREAD  :THCREATE      pid:1810480 tid:1
-t:0x25497112 CPU:00 THREAD  :THRUNNING     pid:1810480 tid:1 
-t:0x2549793a CPU:00 KER_EXIT:TRACE_EVENT/01 ret_val:0x00000000 empty:0x00000000
-t:0x25497f48 CPU:00 USREVENT:EVENT:111, d0:0x00000001 d1:0x0000000b
-t:0x25499451 CPU:00 USREVENT:EVENT:555 STR:"Hello world"
-t:0x2549bde5 CPU:00 KER_CALL:THREAD_DESTROY/47 tid:-1 status_p:0
+t:0x456eb98b CPU:00 THREAD          :THREADY            pid:1765400 tid:2 
+t:0x456f75d8 CPU:00 THREAD          :THINTR             pid:1 tid:3 
+t:0x456f7862 CPU:00 THREAD          :THRUNNING          pid:1765400 tid:2 
+t:0x456f7f18 CPU:00 KER_EXIT        :TIMER_TIMEOUT/75   prev_timeout_flags:0x00000000 otime(sec):0
+t:0x456faf00 CPU:00 USREVENT        :EVENT:100          STR:"", d0:0x00000000 d1:0x000001fe
+t:0x45750e2e CPU:00 USREVENT        :EVENT:101          STR:"", d0:0x00000000 d1:0x00000000
+t:0x457512b8 CPU:00 KER_CALL        :TIMER_TIMEOUT/75   timeout_flags:0x80001000 ntime(sec):500
+t:0x4575d487 CPU:00 THREAD          :THNANOSLEEP        pid:1765400 tid:2 
 """
 
 
 class ParserTests(unittest.TestCase):
-    def test_doc_sample(self):
+    def test_real_sample(self):
         tr = parse_text(DOC_SAMPLE)
-        self.assertEqual(tr.cycles_per_sec, 736629000)
-        self.assertEqual(tr.process_names[1810480], "./usr_event_simple")
-        self.assertEqual(tr.pids_named("usr_event_simple"), [1810480])
+        self.assertEqual(tr.cycles_per_sec, 3185732514)
         run = [e for e in tr.events if e.name == "THRUNNING"][0]
-        self.assertEqual((run.int_param("pid"), run.int_param("tid")), (1810480, 1))
+        self.assertEqual((run.int_param("pid"), run.int_param("tid")), (1765400, 2))
         usr = [e for e in tr.events if e.cls == "USREVENT"]
-        self.assertEqual(usr[0].int_param("id"), 111)
-        self.assertEqual(usr[0].int_param("d1"), 11)
-        self.assertEqual(usr[1].params["STR"], "Hello world")
-        self.assertEqual(tr.events[-1].name, "THREAD_DESTROY/47")
+        self.assertEqual(usr[0].int_param("id"), 100)
+        self.assertEqual(usr[0].int_param("d1"), 0x1fe)
+        self.assertEqual(usr[1].int_param("id"), 101)
+        self.assertEqual(tr.events[-1].name, "THNANOSLEEP")
         self.assertFalse(tr.synthetic)
 
     def test_rollover_is_monotonic(self):

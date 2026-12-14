@@ -1,6 +1,6 @@
 # QNX OS 8.0 build. Source qnxsdp-env.sh from QNX SDP 8.0 first.
-#   make                 x86_64 target (QEMU image made with mkqnximage)
-#   make VARIANT=aarch64le   Raspberry Pi 5 or other aarch64 board
+#   make                 x86_64 target (image made with mkqnximage)
+#   make VARIANT=aarch64le   aarch64 target (not tested)
 #   make host            Linux or macOS build for a smoke test (no trace events)
 VARIANT ?= x86_64
 QCC ?= qcc

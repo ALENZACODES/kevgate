@@ -22,6 +22,19 @@ jobs:
           tail -3 out.txt
       - name: Real QNX 8.0 traces, clean must pass
         run: python -m kevgate check traces/clean.txt --budget budgets/rtbench.toml
+      - name: Real QNX 8.0 traces, wide events, recovery run must pass
+        run: python -m kevgate check traces/wide-recovery.txt --budget budgets/rtbench.toml
+      - name: Real QNX 8.0 traces, wide events, inversion must fail
+        run: |
+          if python -m kevgate check traces/wide-inversion.txt --budget budgets/rtbench.toml > out3.txt; then
+            echo "expected a failure"; exit 1
+          fi
+          tail -3 out3.txt
+      - name: Invalid input must exit 2
+        run: |
+          sed 's/^tid = 2 /tid = 9/' budgets/rtbench.toml > b9.toml
+          python -m kevgate check traces/hog.txt --budget b9.toml; rc=$?
+          test $rc -eq 2
       - name: Real QNX 8.0 traces, seeded inversion must fail
         run: |
           if python -m kevgate check traces/inversion.txt --budget budgets/rtbench.toml > out2.txt; then

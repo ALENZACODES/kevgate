@@ -47,6 +47,11 @@ def main(kind: str, out: str) -> None:
     def usr(t, uid, d0, d1=0):
         ev.append((t, f"USREVENT:EVENT:{uid}, d0:0x{d0 & 0xFFFFFFFF:08x} d1:0x{d1 & 0xFFFFFFFF:08x}"))
 
+    def ker(t, text):
+        ev.append((t, text))
+
+    ADDR = "sync_p:0x00000041af14f460"
+
     ev.append((0.0, "PROCESS :PROCCREATE_NAME\n                      ppid:8199\n"
                     f"                       pid:{PID}\n                      name:./rtbench"))
     for tid in (1, 2, 3, 4) if kind != "clean" else (1, 2, 3):
@@ -67,6 +72,7 @@ def main(kind: str, out: str) -> None:
         usr(run + 0.5, 100, i, int(run - due))
         work_end = run + 100 + rnd.uniform(-4, 6)
         t = work_end
+        ker(t - 0.2, f"KER_CALL        :SYNC_MUTEX_LOCK/80 {ADDR}")
         if kind == "inversion" and i % 7 == 4:
             # logger holds the lock, control blocks, a middle priority thread runs
             th(t, "THMUTEX", 2)
@@ -75,32 +81,34 @@ def main(kind: str, out: str) -> None:
             th(t + 61, "THRUNNING", 4)
             th(t + 2061, "THNANOSLEEP", 4)
             th(t + 2062, "THRUNNING", 3)
+            ker(t + 2130, f"KER_CALL        :SYNC_MUTEX_UNLOCK/81 {ADDR}")
             th(t + 2140, "THREADY", 2)
             t = t + 2141
             th(t, "THRUNNING", 2)
         else:
             t += 10
+            ker(t - 0.1, f"KER_CALL        :SYNC_MUTEX_UNLOCK/81 {ADDR}")
         usr(t + 0.3, 101, i)
         th(t + 0.6, "THNANOSLEEP", 2)
         th(t + 0.8, "THRUNNING", 1, pid=1)
         t_free = t + 1
-        if i % 4 == 1:
-            # logger takes the lock in idle time
-            lt = t + 300
-            th(lt, "THREADY", 3)
-            th(lt + 2, "THRUNNING", 3)
-            usr(lt + 3, 102, i // 4)
-            th(lt + 303, "THNANOSLEEP", 3)
-            th(lt + 304, "THRUNNING", 1, pid=1)
-    ev.sort(key=lambda e: e[0])
+    ev = [e for _, e in sorted(enumerate(ev), key=lambda x: (x[1][0], x[0]))]
     lines = [HEADER.format(name=kind if kind != "clean" else "clean", cps=CPS)]
     msb_prev = None
-    for t_us, text in ev:
+    seq = 0
+    pending_buffer = True
+    for n, (t_us, text) in enumerate(ev):
+        if n % 700 == 0:
+            seq += 1
+            pending_buffer = seq
         cyc = int(t_us * CPS / 1_000_000) + 0x10000000
         msb, lsb = cyc >> 32, cyc & 0xFFFFFFFF
         if msb != msb_prev:
             lines.append(f"t:0x{lsb:08x} CPU:00 CONTROL :TIME msb:0x{msb:08x}, lsb(offset):0x{lsb:08x}")
             msb_prev = msb
+        if pending_buffer:
+            lines.append(f"t:0x{lsb:08x} CPU:00 CONTROL :BUFFER sequence = {pending_buffer}, num_events = 700")
+            pending_buffer = False
         lines.append(f"t:0x{lsb:08x} CPU:00 {text}")
     with open(out, "w") as fh:
         fh.write("\n".join(lines) + "\n")

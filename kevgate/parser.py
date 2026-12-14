@@ -1,13 +1,16 @@
 """Parser for the text that QNX traceprinter prints for a .kev file.
 
-The line format follows the QNX SDP 8.0 traceprinter and SAT docs:
+The line format follows the QNX SDP 8.0 traceprinter output, as seen in the
+real captures in traces/:
 
     t:clk_time CPU:cpu [class: event: [P1: [P2: ...]]]
 
 clk_time is a CPU cycle count. traceprinter usually prints only the low
-32 bits and prints the high 32 bits at the start of the trace and when the
-low part rolls over, either as a CONTROL :TIME event (msb/lsb) or inline.
-The parser rebuilds a monotonic 64 bit cycle count from that.
+32 bits, and prints the high 32 bits in a CONTROL :TIME event at the start
+of the trace and when the low part rolls over. The parser rebuilds a
+monotonic 64 bit cycle count from that. A small backwards step in the low
+part (events from the same moment can print slightly out of order) is not a
+rollover: the low part only counts as wrapped when it drops by more than 2^31.
 """
 
 from __future__ import annotations
@@ -24,6 +27,8 @@ EVENT_RE = re.compile(
 )
 HEADER_RE = re.compile(r"^\s*(?P<key>[A-Z_]+)::\s*(?P<val>.*?)\s*$")
 KV_RE = re.compile(r'([A-Za-z_][\w()]*):("[^"]*"|[^\s,]+)')
+SEQ_RE = re.compile(r"sequence\s*=\s*(\d+)")
+HALF = 1 << 31
 
 
 @dataclass
@@ -50,12 +55,20 @@ class Trace:
     header: dict
     events: list
     cycles_per_sec: int
-    process_names: dict  # pid -> name
+    process_names: dict  # pid -> process name (from PROCCREATE_NAME)
     unparsed_lines: int = 0
+    thread_names: dict = field(default_factory=dict)  # (pid, tid) -> thread name
+    cpus: set = field(default_factory=set)
+    buffer_sequences: list = field(default_factory=list)
+    has_priorities: bool = False
 
     @property
     def synthetic(self) -> bool:
         return self.header.get("TRACE_NODENAME", "").startswith("kevgate-synthetic")
+
+    @property
+    def wide(self) -> bool:
+        return self.has_priorities
 
     def to_us(self, cycles: int) -> float:
         return cycles * 1_000_000.0 / self.cycles_per_sec
@@ -68,13 +81,16 @@ class Trace:
                 out.append(pid)
         return out
 
+    def buffer_gaps(self) -> list:
+        """Pairs (a, b) of consecutive CONTROL BUFFER sequence numbers with b != a + 1."""
+        s = self.buffer_sequences
+        return [(a, b) for a, b in zip(s, s[1:]) if b != a + 1]
+
 
 def _split_rest(cls: str, rest: str) -> tuple[str, dict]:
     rest = rest.strip()
     params: dict = {}
     if cls == "USREVENT":
-        # USREVENT:EVENT:111, d0:0x00000001 d1:0x0000000b
-        # USREVENT:EVENT:555 STR:"Hello world"
         m = re.match(r"EVENT:(\d+),?\s*(.*)$", rest)
         if m:
             params["id"] = m.group(1)
@@ -86,7 +102,6 @@ def _split_rest(cls: str, rest: str) -> tuple[str, dict]:
     first, _, tail = rest.partition(" ")
     name = first.rstrip(",")
     if ":" in name and cls != "KER_CALL" and cls != "KER_EXIT":
-        # Event with no name, only parameters.
         tail = rest
         name = ""
     for k, v in KV_RE.findall(tail):
@@ -98,6 +113,10 @@ def parse_text(text: str) -> Trace:
     header: dict = {}
     events: list = []
     names: dict = {}
+    tnames: dict = {}
+    cpus: set = set()
+    seqs: list = []
+    prio = False
     msb = 0
     last_lsb = None
     unparsed = 0
@@ -121,7 +140,7 @@ def parse_text(text: str) -> Trace:
                     msb, lsb = value >> 32, value & 0xFFFFFFFF
                 else:
                     lsb = value
-                    if last_lsb is not None and lsb < last_lsb:
+                    if last_lsb is not None and last_lsb - lsb > HALF:
                         msb += 1
             cls = m.group("cls")
             name, params = _split_rest(cls, m.group("rest"))
@@ -130,39 +149,49 @@ def parse_text(text: str) -> Trace:
                     msb = int(params.get("msb", "0").rstrip(","), 16)
                 except ValueError:
                     pass
+            if cls == "CONTROL" and name == "BUFFER":
+                sm = SEQ_RE.search(m.group("rest"))
+                if sm:
+                    seqs.append(int(sm.group(1)))
+            if cls == "THREAD" and "priority" in params:
+                prio = True
             last_lsb = lsb
-            ev = Event((msb << 32) | lsb, int(m.group("cpu")), cls, name, params, no)
-            events.append(ev)
+            cpu = int(m.group("cpu"))
+            cpus.add(cpu)
+            events.append(Event((msb << 32) | lsb, cpu, cls, name, params, no))
             continue
         h = HEADER_RE.match(line)
         if h and not in_events:
             header[h.group("key")] = h.group("val")
             continue
         if raw[:1].isspace() and events:
-            # Continuation line, for example the ppid/pid/name lines of
-            # PROCESS :PROCCREATE_NAME.
+            # Continuation lines, for example the ppid/pid/name lines of
+            # PROCESS :PROCCREATE_NAME, or pid/tid/name of PROCTHREAD_NAME.
             for k, v in KV_RE.findall(line):
                 events[-1].params[k] = v.strip('"')
-            ev = events[-1]
-            if ev.cls == "PROCESS" and "name" in ev.params and "pid" in ev.params:
-                pid = ev.int_param("pid")
-                if pid is not None:
-                    names[pid] = ev.params["name"]
             continue
         if in_events:
             unparsed += 1
     for ev in events:
-        if ev.cls == "PROCESS" and "name" in ev.params:
-            pid = ev.int_param("pid")
-            if pid is not None:
-                names.setdefault(pid, ev.params["name"])
+        if ev.cls != "PROCESS" or "name" not in ev.params:
+            continue
+        pid = ev.int_param("pid")
+        if pid is None:
+            continue
+        if ev.name == "PROCTHREAD_NAME":
+            tid = ev.int_param("tid")
+            if tid is not None:
+                tnames[(pid, tid)] = ev.params["name"]
+        elif ev.name.startswith("PROCCREATE"):
+            # PIDs are reused, so the latest name for a pid is the one that counts.
+            names[pid] = ev.params["name"]
     try:
         cps = int(header.get("TRACE_CYCLES_PER_SEC", "0"))
     except ValueError:
         cps = 0
     if cps <= 0:
         raise ValueError("trace header has no TRACE_CYCLES_PER_SEC, is this traceprinter output?")
-    return Trace(header, events, cps, names, unparsed)
+    return Trace(header, events, cps, names, unparsed, tnames, cpus, seqs, prio)
 
 
 def load(path: str, traceprinter: str | None = None) -> Trace:
@@ -172,7 +201,7 @@ def load(path: str, traceprinter: str | None = None) -> Trace:
         if not tool:
             raise FileNotFoundError(
                 "a .kev file needs traceprinter from QNX SDP 8.0 on PATH "
-                "(source qnxsdp-env.sh), or convert it on the target first"
+                "(source qnxsdp-env.sh); convert it on the host with traceprinter -f file.kev > file.txt"
             )
         out = subprocess.run([tool, "-f", path], check=True, capture_output=True, text=True)
         return parse_text(out.stdout)

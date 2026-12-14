@@ -14,8 +14,11 @@
  *   none       clean run, mutex uses PTHREAD_PRIO_INHERIT
  *   hog        a thread one level above the control thread burns CPU in bursts
  *   inversion  the mutex uses PTHREAD_PRIO_NONE and a middle priority thread
- *              burns CPU as soon as the logger takes the lock, so the control thread waits behind it (classic
- *              unbounded priority inversion)
+ *              burns CPU as soon as the logger takes the lock, so the control
+ *              thread waits behind it (priority inversion)
+ *   recovery   same threads as inversion, but the mutex keeps the default
+ *              PTHREAD_PRIO_INHERIT, so the logger is boosted while it holds
+ *              the lock
  *
  * User events: 100 = cycle start, 101 = cycle end, 102 = logger took the
  * lock. d0 is the cycle or iteration number, d1 the lateness in us.
@@ -31,6 +34,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <semaphore.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,13 +51,13 @@
 #endif
 
 enum { EV_START = 100, EV_END = 101, EV_LOCK = 102 };
-enum fault { F_NONE, F_HOG, F_INVERSION };
+enum fault { F_NONE, F_HOG, F_INVERSION, F_RECOVERY };
 
 static long period_us = 1000, work_us = 100, hold_us = 100;
 static int cycles = 2000, prio = 40;
 static enum fault fault = F_NONE;
 static pthread_mutex_t lock;
-static volatile int running = 1;
+static atomic_int running = 1;
 static sem_t go;
 static long max_late_us, sum_late_us;
 
@@ -74,7 +78,8 @@ static void spin_us(long us)
 static void pin_cpu0(void)
 {
 #ifdef __QNX__
-    ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)1);
+    if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)1) == -1)
+        fprintf(stderr, "rtbench: warning: could not pin to CPU 0: %s\n", strerror(errno));
 #else
     cpu_set_t set;
     CPU_ZERO(&set);
@@ -92,13 +97,34 @@ static int start_thread(pthread_t *t, int p, void *(*fn)(void *))
     pthread_attr_setschedpolicy(&a, SCHED_FIFO);
     pthread_attr_setschedparam(&a, &sp);
     int rc = pthread_create(t, &a, fn, NULL);
-    if (rc == EPERM) {
-        fprintf(stderr, "rtbench: no permission for SCHED_FIFO, falling back to default policy\n");
-        pthread_attr_setinheritsched(&a, PTHREAD_INHERIT_SCHED);
-        rc = pthread_create(t, &a, fn, NULL);
-    }
     pthread_attr_destroy(&a);
-    return rc;
+    if (rc != 0) {
+#ifndef __QNX__
+        if (rc == EPERM) {
+            /* Host smoke test only: an unprivileged Linux user cannot use
+             * SCHED_FIFO. On QNX this is an error. */
+            pthread_attr_t b;
+            pthread_attr_init(&b);
+            rc = pthread_create(t, &b, fn, NULL);
+            pthread_attr_destroy(&b);
+            fprintf(stderr, "rtbench: host build, SCHED_FIFO not permitted, using the default policy\n");
+            return rc;
+        }
+#endif
+        fprintf(stderr, "rtbench: cannot start a SCHED_FIFO thread at priority %d: %s\n", p, strerror(rc));
+        return rc;
+    }
+    int policy = 0;
+    struct sched_param got;
+#ifndef __QNX__
+    return 0;
+#endif
+    rc = pthread_getschedparam(*t, &policy, &got);
+    if (rc != 0 || policy != SCHED_FIFO || got.sched_priority != p) {
+        fprintf(stderr, "rtbench: thread did not get SCHED_FIFO priority %d, stopping\n", p);
+        return rc ? rc : EPERM;
+    }
+    return 0;
 }
 
 static void *control(void *arg)
@@ -126,7 +152,7 @@ static void *control(void *arg)
         pthread_mutex_unlock(&lock);
         MARK(EV_END, i, 0);
     }
-    running = 0;
+    atomic_store(&running, 0);
     return NULL;
 }
 
@@ -134,10 +160,10 @@ static void *logger(void *arg)
 {
     (void)arg;
     pin_cpu0();
-    for (int n = 0; running; n++) {
+    for (int n = 0; atomic_load(&running); n++) {
         pthread_mutex_lock(&lock);
         MARK(EV_LOCK, n, 0);
-        if (fault == F_INVERSION)
+        if (fault == F_INVERSION || fault == F_RECOVERY)
             sem_post(&go); /* wakes the middle priority thread, which preempts us while we hold the lock */
         spin_us(hold_us);
         pthread_mutex_unlock(&lock);
@@ -152,7 +178,7 @@ static void *interferer(void *arg)
     pin_cpu0();
     if (fault == F_HOG) {
         /* 400 us bursts every 5 ms, above the control thread. */
-        while (running) {
+        while (atomic_load(&running)) {
             spin_us(400);
             usleep(5000);
         }
@@ -162,7 +188,7 @@ static void *interferer(void *arg)
      * priority between logger and control and burns 2 ms, so the logger cannot
      * finish and the control thread, which needs the same lock, waits behind
      * a thread of lower priority than itself. */
-    while (running) {
+    while (atomic_load(&running)) {
         struct timespec dl;
         clock_gettime(CLOCK_REALTIME, &dl);
         dl.tv_nsec += 50 * 1000000L;
@@ -179,9 +205,21 @@ static void *interferer(void *arg)
 static void usage(const char *me)
 {
     fprintf(stderr,
-            "usage: %s [-p period_us] [-n cycles] [-w work_us] [-H hold_us] [-P prio] [-f none|hog|inversion]\n",
+            "usage: %s [-p period_us] [-n cycles] [-w work_us] [-H hold_us] [-P prio] [-f none|hog|inversion|recovery]\n",
             me);
     exit(2);
+}
+
+static long parse_num(const char *s, const char *what)
+{
+    char *end = NULL;
+    errno = 0;
+    long v = strtol(s, &end, 10);
+    if (errno != 0 || end == s || *end != '\0') {
+        fprintf(stderr, "rtbench: %s must be a whole number, got '%s'\n", what, s);
+        exit(2);
+    }
+    return v;
 }
 
 int main(int argc, char **argv)
@@ -189,44 +227,55 @@ int main(int argc, char **argv)
     int c;
     while ((c = getopt(argc, argv, "p:n:w:H:P:f:h")) != -1) {
         switch (c) {
-        case 'p': period_us = atol(optarg); break;
-        case 'n': cycles = atoi(optarg); break;
-        case 'w': work_us = atol(optarg); break;
-        case 'H': hold_us = atol(optarg); break;
-        case 'P': prio = atoi(optarg); break;
+        case 'p': period_us = parse_num(optarg, "period"); break;
+        case 'n': cycles = (int)parse_num(optarg, "cycles"); break;
+        case 'w': work_us = parse_num(optarg, "work"); break;
+        case 'H': hold_us = parse_num(optarg, "hold"); break;
+        case 'P': prio = (int)parse_num(optarg, "priority"); break;
         case 'f':
             if (!strcmp(optarg, "none")) fault = F_NONE;
             else if (!strcmp(optarg, "hog")) fault = F_HOG;
             else if (!strcmp(optarg, "inversion")) fault = F_INVERSION;
+            else if (!strcmp(optarg, "recovery")) fault = F_RECOVERY;
             else usage(argv[0]);
             break;
         default: usage(argv[0]);
         }
     }
-    if (period_us <= 0 || cycles <= 0 || prio < 12)
-        usage(argv[0]);
+    if (optind != argc) {
+        fprintf(stderr, "rtbench: unexpected argument '%s'\n", argv[optind]);
+        return 2;
+    }
+    if (period_us <= 0 || cycles <= 0 || work_us < 0 || hold_us < 0 || prio < 31 || prio > 200) {
+        fprintf(stderr, "rtbench: period and cycles must be positive, work and hold not negative, priority 31 to 200 (the logger runs 30 below it)\n");
+        return 2;
+    }
 
-    sem_init(&go, 0, 0);
+    int rc;
+    if ((rc = sem_init(&go, 0, 0)) != 0) {
+        perror("rtbench: sem_init");
+        return 1;
+    }
     pthread_mutexattr_t ma;
-    pthread_mutexattr_init(&ma);
-    pthread_mutexattr_setprotocol(&ma, fault == F_INVERSION ? PTHREAD_PRIO_NONE : PTHREAD_PRIO_INHERIT);
-    pthread_mutex_init(&lock, &ma);
+    if (pthread_mutexattr_init(&ma) != 0 ||
+        pthread_mutexattr_setprotocol(&ma, fault == F_INVERSION ? PTHREAD_PRIO_NONE : PTHREAD_PRIO_INHERIT) != 0 ||
+        pthread_mutex_init(&lock, &ma) != 0) {
+        fprintf(stderr, "rtbench: cannot set up the mutex\n");
+        return 1;
+    }
 
     pthread_t tc, tl, ti;
-    if (start_thread(&tc, prio, control) || start_thread(&tl, prio - 30, logger)) {
-        perror("rtbench: pthread_create");
+    if (start_thread(&tc, prio, control) || start_thread(&tl, prio - 30, logger))
         return 1;
-    }
-    if (fault != F_NONE && start_thread(&ti, fault == F_HOG ? prio + 1 : prio - 15, interferer)) {
-        perror("rtbench: pthread_create");
+    if (fault != F_NONE && start_thread(&ti, fault == F_HOG ? prio + 1 : prio - 15, interferer))
         return 1;
-    }
     pthread_join(tc, NULL);
     pthread_join(tl, NULL);
     if (fault != F_NONE)
         pthread_join(ti, NULL);
+    const char *fname = fault == F_NONE ? "none" : fault == F_HOG ? "hog" :
+                        fault == F_INVERSION ? "inversion" : "recovery";
     printf("rtbench: fault=%s cycles=%d period=%ld us self-measured lateness avg=%ld us max=%ld us\n",
-           fault == F_NONE ? "none" : fault == F_HOG ? "hog" : "inversion", cycles, period_us,
-           sum_late_us / cycles, max_late_us);
+           fname, cycles, period_us, sum_late_us / cycles, max_late_us);
     return 0;
 }
