@@ -18,7 +18,7 @@
   "completed_cycles": 2000,
   "cycle_gaps": 0,
   "late_cycles": 742,
-  "late_starts_by_thread_on_cpu_at_deadline": {
+  "late_starts_by_scheduled_thread_at_intended_release": {
     "4210713/4 rtbench at priority 25": 400,
     "1/1 procnto-smp-instr (idle_cpu_0) at priority 0": 336,
     "4210713/2 rtbench at priority 40": 3,
@@ -26,6 +26,16 @@
     "188432/18 io-sock (pf) at priority 21": 1,
     "1/3 procnto-smp-instr (clock_cpu_0) at priority 254": 1
   },
+  "response_time": {
+    "count": 2000,
+    "min_us": 120.91,
+    "p50_us": 1027.86,
+    "p99_us": 2290.42,
+    "max_us": 3079.48
+  },
+  "cycles_finished_after_period": 1061,
+  "priority_inversions": 0,
+  "longest_priority_inversion_us": 0.0,
   "foreign_markers": 0,
   "edge_notes": [],
   "wake_latency": {
@@ -114,5 +124,7 @@
   "inversion_mode": "priority",
   "invalid": [],
   "lateness_checked": true,
-  "result": "PASS"
+  "result": "PASS",
+  "trace_sha256": "b2d7f6cdbe22db21e2ccf6746e7eab637b9bf0205249ed7fad2855e91c5fe3b4",
+  "budget_sha256": "c715d00bf0b2800865f6c060e4235263c9b0e65b813dc424d7ef652ea2bfbb1d"
 }

@@ -1,0 +1,8 @@
+#!/bin/sh
+echo "traceprinter $*" >> "$FAKE_LOG"
+[ "$FAKE_MODE" = tp_fail ] && exit 1
+in=""; out=""
+while [ $# -gt 0 ]; do
+  case "$1" in -f) shift; in=$1;; -o) shift; out=$1;; esac; shift
+done
+cp "$in" "$out"

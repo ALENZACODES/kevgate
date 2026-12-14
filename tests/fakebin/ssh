@@ -1,0 +1,21 @@
+#!/bin/sh
+# stand-in ssh for tests: logs args, simulates the target
+echo "ssh $*" >> "$FAKE_LOG"
+cmd=""
+for a in "$@"; do cmd="$a"; done
+case "$FAKE_MODE" in
+  ssh_fail) echo "ssh: connect failed" >&2; exit 255 ;;
+  timeout) sleep 30; exit 0 ;;
+esac
+case "$cmd" in
+  *preflight-ok*) [ "$FAKE_MODE" = preflight_fail ] && exit 1; echo preflight-ok ;;
+  *capture.sh*)
+    [ "$FAKE_MODE" = capture_fail ] && exit 1
+    set -- $cmd
+    # last words: fault name burn
+    nm=$(echo "$cmd" | sed -E 's/.*capture\.sh [^ ]+ ([^ ]+) .*/\1/')
+    mkdir -p "$FAKE_REMOTE"
+    cp "$FAKE_TRACE" "$FAKE_REMOTE/$nm.kev"
+    echo "wrote /dev/shmem/$nm.kev" ;;
+esac
+exit 0

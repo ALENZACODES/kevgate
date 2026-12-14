@@ -155,8 +155,11 @@ static void *control(void *arg)
             next.tv_nsec -= 1000000000L;
             next.tv_sec++;
         }
-        int sr = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
-        if (sr != 0 && sr != EINTR) {
+        int sr;
+        do {
+            sr = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+        } while (sr == EINTR);
+        if (sr != 0) {
             fprintf(stderr, "rtbench: clock_nanosleep failed: %s\n", strerror(sr));
             exit(1);
         }

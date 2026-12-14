@@ -112,8 +112,8 @@ class Round3Tests(unittest.TestCase):
         rec = run_check(self.committed("wide-recovery.txt"), load_budget(REAL_BUDGET))[2]
         self.assertEqual(inv["inversion_mode"], "priority")
         kinds = [c["kind"] for c in inv["inversion_candidates"]]
-        self.assertEqual(kinds.count("inversion"), 2)
-        self.assertEqual(kinds.count("candidate"), 1)  # the 11.38 ms devb-eide block
+        self.assertEqual(kinds.count("inversion"), 22)  # blocks where inversion_us > 0
+        self.assertEqual(kinds.count("candidate"), 0)  # the 11.38 ms devb-eide block is an inversion by thread states
         self.assertEqual(rec["inversion_candidates"], [])
         self.assertEqual(rec["priority_inheritance"]["holder_ran_at_target_priority"], 46)
         self.assertEqual(rec["priority_inheritance"]["blocks"], 46)
@@ -122,7 +122,7 @@ class Round3Tests(unittest.TestCase):
 
     def test_late_start_attribution(self):
         rec = run_check(self.committed("wide-recovery.txt"), load_budget(REAL_BUDGET))[2]
-        by = rec["late_starts_by_thread_on_cpu_at_deadline"]
+        by = rec["late_starts_by_scheduled_thread_at_intended_release"]
         self.assertEqual(rec["late_cycles"], 351)
         self.assertEqual(max(by.values()), 348)
 
@@ -153,6 +153,8 @@ class PriorityFixtureTests(unittest.TestCase):
                   "        TRACE_NODENAME:: kevgate-synthetic\n -- KERNEL EVENTS -- \n")
         ev(0, "CONTROL :BUFFER sequence = 1, num_events = 100")
         ev(0, "PROCESS :PROCCREATE_NAME\n                      ppid:1\n                       pid:241697\n                      name:./rtbench")
+        # the holder (thread 3) is READY from the start and stays READY until it runs
+        th(1, "THREADY", 3, 10)
         for i in range(20):
             th(900, "THREADY", 2, 40)
             th(10, "THRUNNING", 2, 40)

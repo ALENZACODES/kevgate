@@ -7,7 +7,7 @@
 # Captures a 4 second kernel trace with wide events (thread priorities are
 # recorded) into /dev/shmem while rtbench runs. This VM image does not include
 # traceprinter, so convert the .kev on the host:
-#   traceprinter -f clean.kev > clean.txt
+#   traceprinter -f clean.kev -o clean.txt
 set -e
 FAULT=${1:-none}
 NAME=${2:-$FAULT}
@@ -19,4 +19,4 @@ TL=$!
 sleep 1
 ./rtbench -p 1000 -n 2000 -f "$FAULT" -B "$BURN"
 wait $TL
-echo "wrote $OUT, copy it to the host and run: traceprinter -f $NAME.kev > $NAME.txt"
+echo "wrote $OUT, copy it to the host and run: traceprinter -f $NAME.kev -o $NAME.txt"

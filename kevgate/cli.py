@@ -19,7 +19,7 @@ import sys
 from collections import Counter
 
 from . import __version__, report
-from .budget import InvalidInput, evaluate, inversion_findings, lateness_enabled, load_budget
+from .budget import ConfigError, InvalidInput, evaluate, inversion_findings, lateness_enabled, load_budget
 from .metrics import compute
 from .parser import load
 
@@ -64,7 +64,11 @@ def _ids(trace, budget):
 
 
 def validate(trace, metrics, budget) -> list:
-    problems = list(metrics.problems)
+    problems = list(dict.fromkeys(metrics.problems))
+    dmg = [p for p in metrics.problems if "damaged pid or tid" in p]
+    if dmg:
+        problems = [p for p in problems if "damaged pid or tid" not in p]
+        problems.append(f"{len(dmg)} THREAD events have a missing or damaged pid or tid (first: {dmg[0]})")
     b = budget["budget"]
     if not trace.events:
         problems.append("trace has no events")
@@ -76,6 +80,8 @@ def validate(trace, metrics, budget) -> list:
         declared = int(trace.header.get("TRACE_CPU_NUM", "1"))
     except ValueError:
         declared = 1
+    if declared < 1:
+        problems.append(f"trace header declares {declared} CPUs")
     if len(trace.cpus) > 1 or declared > 1:
         problems.append(f"trace has {max(len(trace.cpus), declared)} CPUs (header says {declared}, "
                         f"{len(trace.cpus)} seen); kevgate is validated for one CPU only")
@@ -99,7 +105,11 @@ def validate(trace, metrics, budget) -> list:
         problems.append(f"{metrics.missing_lateness} cycle start markers have no d1 lateness value")
     if metrics.unmatched_starts:
         problems.append(f"{metrics.unmatched_starts} cycle start markers inside the trace have no end marker")
-    unresolved = [w for w in metrics.mutex_waits if not w.resolved]
+    outside = [w for w in metrics.mutex_waits if not w.unlock_in_block]
+    if outside:
+        problems.append(f"{len(outside)} matched mutex unlocks happened after the target was READY "
+                        f"(first at trace line {outside[0].line_no})")
+    unresolved = [w for w in metrics.mutex_waits if not w.resolved and w.unlock_in_block]
     if unresolved:
         problems.append(f"{len(unresolved)} mutex waits could not be matched to a mutex address and unlock "
                         f"(first at trace line {unresolved[0].line_no})")
@@ -115,6 +125,11 @@ def run_check(trace_path, budget):
     dl = budget["budget"].get("deadline_us")
     metrics.deadline_misses = sum(1 for c in metrics.cycles if c["late_us"] is not None and dl is not None
                                   and c["late_us"] >= dl)
+    metrics.completion_misses = sum(1 for c in metrics.cycles if c.get("response_us") is not None and dl is not None
+                                    and c["response_us"] > dl)
+    over = [c["response_us"] - dl for c in metrics.cycles if c.get("response_us") is not None and dl is not None
+            and c["response_us"] > dl]
+    metrics.max_overrun_us = max(over) if over else 0.0
     problems = validate(trace, metrics, budget)
     verdicts = evaluate(metrics, budget)
     inv, mode = inversion_findings(metrics, budget)
@@ -142,6 +157,8 @@ def cmd_check(a) -> int:
     try:
         budget = load_budget(a.budget)
         trace, metrics, d = run_check(a.trace, budget)
+    except ConfigError as exc:
+        return _invalid_outputs(a, f"{exc}", 3)
     except (OSError, ValueError, InvalidInput) as exc:
         return _invalid_outputs(a, f"{exc}")
     except Exception as exc:  # traceprinter failure
@@ -158,18 +175,20 @@ def cmd_check(a) -> int:
     return _exit(d)
 
 
-def _invalid_outputs(a, msg: str) -> int:
+def _invalid_outputs(a, msg: str, code: int = 2) -> int:
     d = invalid_dict(msg)
+    if code == 3:
+        d["result"] = "CONFIG ERROR"
     if getattr(a, "json", False):
         print(json.dumps(d, indent=2))
-    print(f"kevgate: INVALID INPUT: {msg}", file=sys.stderr)
+    print(f"kevgate: {'CONFIG ERROR' if code == 3 else 'INVALID INPUT'}: {msg}", file=sys.stderr)
     if getattr(a, "junit", None):
         with open(a.junit, "w", encoding="utf-8") as fh:
             fh.write(report.junit(d))
     if getattr(a, "html", None):
         with open(a.html, "w", encoding="utf-8") as fh:
             fh.write(report.html_invalid(d, f"kevgate: {a.trace}"))
-    return 2
+    return code
 
 
 def cmd_diff(a) -> int:
@@ -224,6 +243,9 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     try:
         return a.fn(a)
+    except ConfigError as exc:
+        print(f"kevgate: CONFIG ERROR: {exc}", file=sys.stderr)
+        return 3
     except (OSError, ValueError, InvalidInput) as exc:
         print(f"kevgate: INVALID INPUT: {exc}", file=sys.stderr)
         return 2

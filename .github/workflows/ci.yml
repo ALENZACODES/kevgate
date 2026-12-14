@@ -9,7 +9,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Unit tests
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -b
       - name: Host build of rtbench (smoke test, no trace events)
         run: cc -O2 -Wall -Wextra -pthread -o rtbench-host target/rtbench.c && ./rtbench-host -n 200
       - name: Gate example, clean trace must pass

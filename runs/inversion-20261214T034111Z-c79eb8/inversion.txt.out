@@ -1,0 +1,40 @@
+target 5787673/2 rtbench  QNX 8.0.0 x86pc  42128 events over 3999.0 ms  wide events, priorities
+    known
+  wake_latency          n=1286  p50=    40.9 us  p99=    71.2 us  max=   285.7 us
+  start_lateness        n=2000  p50=   703.0 us  p99=  2454.1 us  max=  2916.0 us
+  period_jitter         n=1999  p50=   854.5 us  p99=  1805.5 us  max=  2227.9 us
+  cycle_elapsed         n=2000  p50=   110.5 us  p99=   543.2 us  max=  1513.2 us
+  response_time         n=2000  p50=   816.2 us  p99=  2576.8 us  max=  3026.6 us
+  mutex_blocked         n=51    p50=   147.9 us  p99=   990.5 us  max=  1038.5 us
+  post_unlock_dispatch  n=51    p50=     0.7 us  p99=     1.5 us  max=     1.7 us
+  cycles seen 2000, complete cycles 2000, cycle number gaps 0, late starts (start lateness >=
+      period) 644, mutex waits 51
+  mutex 0x0000004151b0d058, unlock call issued by 5787673/3 rtbench (ownership inferred)
+  priority inheritance: the holder ran at the target priority 40 in 0 of 51 blocks; a lower
+      priority thread other than the holder ran in 48 of 51 blocks
+  platform note: 644 cycles started at least one period late; in 583 of them the scheduled
+      thread at the intended release time was 5787673/4 rtbench at priority 25. Late starts are
+      reported, and only limited when the budget sets late_cycles_max or deadline_misses_max
+
+  [PASS] wake_latency_p99_us      measured      71.2  limit     250.0
+  [FAIL] elapsed_p99_us           measured     543.2  limit     350.0
+  [FAIL] mutex_block_max_us       measured    1038.5  limit     400.0
+  [PASS] cycle_gaps_max           measured       0.0  limit       0.0
+  [FAIL] priority inversion at 1010.19 ms (trace line 12588): blocked 146 us on mutex
+      0x0000004151b0d058 whose unlock call came from 5787673/3 rtbench while 5787673/4 rtbench
+      ran 43 us at priority 25
+  [FAIL] priority inversion at 1051.39 ms (trace line 14018): blocked 1038 us on mutex
+      0x0000004151b0d058 whose unlock call came from 5787673/3 rtbench while 5787673/4 rtbench
+      ran 937 us at priority 25
+  [FAIL] priority inversion at 1123.29 ms (trace line 16587): blocked 943 us on mutex
+      0x0000004151b0d058 whose unlock call came from 5787673/3 rtbench while 5787673/4 rtbench
+      ran 842 us at priority 25
+  [FAIL] priority inversion at 1154.25 ms (trace line 17725): blocked 141 us on mutex
+      0x0000004151b0d058 whose unlock call came from 5787673/3 rtbench while 188432/14 io-sock
+      (clock) ran 24 us at priority 21, 5787673/4 rtbench ran 16 us at priority 25
+  [FAIL] priority inversion at 1195.60 ms (trace line 19191): blocked 862 us on mutex
+      0x0000004151b0d058 whose unlock call came from 5787673/3 rtbench while 5787673/4 rtbench
+      ran 758 us at priority 25
+  ... and 43 more
+
+RESULT: FAIL

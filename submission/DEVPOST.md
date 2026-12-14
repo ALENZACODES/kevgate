@@ -36,13 +36,15 @@ kevgate reads QNX kernel event traces (the `.kev` files that tracelogger writes,
 - cycle elapsed time, from the cycle start marker to the cycle end marker
 - mutex blocked time, from THMUTEX until the target becomes READY again, with the delay after that reported separately
 
-The mutex address and the thread that issued the matched unlock call come from the SYNC_MUTEX_LOCK and SYNC_MUTEX_UNLOCK calls; ownership is inferred. If a mutex block is over budget and another thread ran during it, kevgate names that thread. When the trace was captured with wide events, which record thread priorities, kevgate provides priority-aware evidence of a possible priority inversion: it counts a thread only if holder priority < its priority < target priority, and never counts the idle thread. With fast events it reports candidates instead.
+The mutex address and the thread that issued the matched unlock call come from the SYNC_MUTEX_LOCK and SYNC_MUTEX_UNLOCK calls; ownership is inferred. If a mutex block is over budget and another thread ran during it, kevgate names that thread. When the trace was captured with wide events, which record thread priorities, kevgate provides priority-aware evidence of a possible priority inversion from the thread states. For each mutex block it measures inversion_us: the time a thread ran while the holder was READY and the thread's priority was strictly between the holder's priority and the target's priority, using the holder priority in force at that moment. A block with inversion_us above zero is reported. With fast events, which have no priorities, a block over the mutex limit during which another thread ran is reported as a candidate. kevgate also reports the response time of each cycle, from its intended release to its end marker.
 
 If kevgate cannot trust the input it says INVALID and exits 2 instead of passing. It rejects the implemented categories of invalid input, for example a trace with no events, a target thread that is not in the trace, too few complete cycles, duplicate or missing cycle sequence numbers, a mutex wait that cannot be matched to an unlock, or a budget with unknown keys or limits that are zero, infinite or NaN.
 
-Output is a plain text verdict, JSON, JUnit XML for CI, and an HTML report with a scheduling timeline, late starts, sample coverage and trace integrity. `kevgate diff` compares a new trace against a baseline. `kevgate run` captures on a target over ssh and checks the result in one command.
+Output is a plain text verdict, JSON, JUnit XML for CI, and an HTML report with a scheduling timeline, late starts, sample coverage and trace integrity. `kevgate diff` compares a new trace against a baseline. `kevgate run` builds rtbench with qcc, deploys it, captures on a target over ssh, converts the trace and checks it in one command. One real run on the VM is committed in `runs/`.
 
-The repo also has rtbench, a small QNX 8.0 workload: a 1 kHz SCHED_FIFO control thread, a low priority logger sharing a mutex, and faults you can switch on. `hog` adds a higher priority CPU burner. `inversion` switches the mutex from PTHREAD_PRIO_INHERIT to PTHREAD_PRIO_NONE and adds a middle priority thread. `recovery` keeps the same middle priority thread but leaves the mutex on PTHREAD_PRIO_INHERIT.
+The repo also has rtbench, a small QNX 8.0 workload: a SCHED_FIFO control thread with a 1 ms period, a low priority logger sharing a mutex, and faults you can switch on. `hog` adds a higher priority CPU burner. `inversion` switches the mutex from PTHREAD_PRIO_INHERIT to PTHREAD_PRIO_NONE and adds a middle priority thread. `recovery` keeps the same middle priority thread but leaves the mutex on PTHREAD_PRIO_INHERIT.
+
+Why QNX: QNX is a real-time OS used in industrial and automotive controllers, and its kernel tracing records thread states, priorities and mutex calls with cycle counter timestamps. That is what lets a host tool rebuild who ran, who was ready and who held a mutex.
 
 Who it is for: an engineer who maintains the control software of an industrial controller or robot, where a periodic loop shares a mutex with a logging thread, and who wants a timing budget checked on every change instead of reading traces by hand. Example: a logging change makes the logger hold the mutex longer. Functional tests still pass, but the loop starts late. With a timing contract in a small TOML file, `kevgate diff` on a trace from before and after the change shows whether the budget still holds. This is an example only; no real equipment was tested.
 
@@ -59,7 +61,7 @@ Priority inheritance evidence, from the wide traces:
 - `wide-inversion.txt`, mutex PTHREAD_PRIO_NONE: the holder ran at the target priority 40 in 0 of 34 blocks, and a lower priority thread other than the holder ran in 22 of 34 blocks.
 - `wide-recovery.txt`, same interferer, mutex PTHREAD_PRIO_INHERIT: the holder ran at the target priority 40 in 46 of 46 blocks, and a lower priority thread other than the holder ran in 0 of 46 blocks.
 
-Real results, printed by `python3 tools/summarize.py budgets/rtbench.toml traces/*.txt` (QNX SDP 8.0, x86_64 VirtualBox VM with one CPU, 2,000 cycles at 1 kHz per trace). The first three traces use fast events. The `wide-` traces use `tracelogger -w`, which records priorities.
+Real results, printed by `python3 tools/summarize.py budgets/rtbench.toml traces/*.txt` (QNX SDP 8.0, x86_64 VirtualBox VM with one CPU, 2,000 cycles requested at a 1 ms period per trace). The first three traces use fast events. The `wide-` traces use `tracelogger -w`, which records priorities.
 
 | Trace | Result | Wake p99 (us) | Cycle elapsed p99 (us) | Longest mutex blocked (us) | Late starts | Mutex waits | Inversion findings | Start lateness p50 (us) |
 |---|---|---|---|---|---|---|---|---|
@@ -68,7 +70,7 @@ Real results, printed by `python3 tools/summarize.py budgets/rtbench.toml traces
 | `inversion.txt` | FAIL | 90.9 | 512.8 | 1049.7 | 475 | 48 | 20 | 408 |
 | `wide-clean.txt` | PASS | 103.1 | 162.4 | 0.0 | 870 | 0 | 0 | 944 |
 | `wide-hog.txt` | FAIL | 490.6 | 172.0 | 0.0 | 29 | 0 | 0 | 388 |
-| `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11383.2 | 821 | 34 | 3 | 945 |
+| `wide-inversion.txt` | FAIL | 66.8 | 230.1 | 11383.2 | 821 | 34 | 22 | 945 |
 | `wide-recovery.txt` | PASS | 125.4 | 215.9 | 129.1 | 351 | 46 | 0 | 260 |
 
 Repeated runs, 10 per mode, with the budget unchanged (`traces/MATRIX.md`):
@@ -77,14 +79,14 @@ Repeated runs, 10 per mode, with the budget unchanged (`traces/MATRIX.md`):
 |---|---|---|---|---|
 | clean | 10 | 10 | 0 | 0 |
 | hog | 10 | 0 | 10 | 0 |
-| inversion | 10 | 1 | 9 | 0 |
+| inversion | 10 | 0 | 10 | 0 |
 | recovery | 10 | 10 | 0 | 0 |
 
-Clean passed 10 of 10, hog failed 10 of 10 and recovery passed 10 of 10. Inversion failed 9 of 10: in one run the longest mutex block was 369 us, under the 400 us limit.
+These are the same 40 captures as before, checked again with the current code. Clean passed 10 of 10, hog failed 10 of 10, inversion failed 10 of 10 and recovery passed 10 of 10. With the previous version inversion failed 9 of 10, because in one run the longest mutex block was 369 us, under the 400 us limit. That run has 16 blocks with a priority inversion in the thread states, so it now fails. In all 10 inversion runs the holder never ran at the target priority 40, and in all 10 recovery runs it ran at priority 40 in every block.
 
-In `inversion.txt` the control thread blocked on the mutex 48 times, 24 of them for over 200 us and 20 for over the 400 us budget. All 48 blocks resolve to one mutex address, and in all 20 blocks over budget the thread that ran most was thread 4, the middle priority thread. In `wide-inversion.txt` one of the 3 findings is an 11,383 us block during which a `devb-eide` disk driver thread ran; it is reported as a candidate because its cause is not established.
+In `inversion.txt` the control thread blocked on the mutex 48 times, 24 of them for over 200 us and 20 for over the 400 us budget. All 48 blocks resolve to one mutex address, and in all 20 blocks over budget the thread that ran most was thread 4, the middle priority thread. In `wide-inversion.txt` kevgate reports 22 priority inversion blocks. The longest block, 11,383 us, is an inversion we did not seed: the holder (priority 10) was READY when the target blocked, and a `devb-eide` driver thread at priority 21 ran for about 10.4 ms while the holder did not run, before the holder ran and unlocked. The trace shows this order of events. It does not show why the driver thread was busy for that long.
 
-Late starts: in `clean.txt` 61 of 2,000 cycles started at least one period late. In `wide-recovery.txt` 348 of 351 late starts had the priority 25 thread on the CPU when the deadline passed, and in `inversion.txt` 465 of 475. Late starts are reported but not limited by the regression budget.
+Late starts: in `clean.txt` 61 of 2,000 cycles started at least one period late. In `wide-recovery.txt` in 348 of 351 late starts the scheduled thread at the intended release time was the priority 25 thread, and in `inversion.txt` 465 of 475. Late starts are reported but not limited by the regression budget. Response time, from the intended release to the cycle end: in `clean.txt` 93 of 2,000 cycles finished more than one period after the intended release, and 32 of those 93 started on time. The optional strict profile (`budgets/deadline.toml`) fails every committed trace and every repeated run, clean ones included (`traces/DEADLINE.md`).
 
 ### Challenges I ran into
 

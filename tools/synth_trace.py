@@ -59,7 +59,7 @@ def main(kind: str, out: str) -> None:
     t_free = 50.0  # time the CPU is next free for the control thread
     for i in range(CYCLES):
         due = 100.0 + i * PERIOD
-        th(due, "THREADY", 2)
+        th(max(due, t_free), "THREADY", 2)  # a blocked thread becomes ready only after the mutex is released
         start = max(due, t_free)
         if kind == "hog" and i % 5 == 3:
             # higher priority thread burns 400 us that started just before the deadline

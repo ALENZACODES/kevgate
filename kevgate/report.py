@@ -51,7 +51,12 @@ def as_dict(metrics, verdicts, findings, trace) -> dict:
         "completed_cycles": metrics.completed_cycles,
         "cycle_gaps": metrics.cycle_gaps,
         "late_cycles": metrics.late_cycles,
-        "late_starts_by_thread_on_cpu_at_deadline": dict(sorted(metrics.late_by_thread.items(), key=lambda kv: -kv[1])),
+        "late_starts_by_scheduled_thread_at_intended_release": dict(sorted(metrics.late_by_thread.items(), key=lambda kv: -kv[1])),
+        "response_time": _st(metrics.response),
+        "cycles_finished_after_period": sum(1 for c in metrics.cycles if c.get("response_us") is not None
+                                            and c["response_us"] > metrics.period_us),
+        "priority_inversions": sum(1 for w in metrics.mutex_waits if w.inversion_us > 0),
+        "longest_priority_inversion_us": round(max((w.inversion_us for w in metrics.mutex_waits), default=0.0), 1),
         "foreign_markers": metrics.foreign_markers,
         "edge_notes": metrics.edge_notes,
         "wake_latency": _st(metrics.wake_latency),
@@ -74,6 +79,7 @@ def as_dict(metrics, verdicts, findings, trace) -> dict:
              "wait_us": round(w.blocked_us if w.blocked_us is not None else w.total_us, 1),
              "kind": kind, "mutex": w.mutex_addr, "holder": w.holder,
              "holder_priorities": sorted(w.holder_prios), "trace_line": w.line_no,
+             "inversion_us": round(w.inversion_us, 1), "holder_ready_us": round(w.holder_ready_us, 1),
              "ran_meanwhile": [{"thread": k, "us": round(v, 1),
                                 "priorities": w.others_prio.get(k)} for k, v in who]}
             for w, who, kind in findings
@@ -92,13 +98,22 @@ def inheritance_line(d: dict) -> str | None:
 
 
 def platform_warning(d: dict) -> str | None:
-    by = d.get("late_starts_by_thread_on_cpu_at_deadline") or {}
+    by = d.get("late_starts_by_scheduled_thread_at_intended_release") or {}
     if not d.get("late_cycles") or not by:
         return None
     top, n = next(iter(by.items()))
     return (f"  platform note: {d['late_cycles']} cycles started at least one period late; in {n} of them the "
-            f"thread on the CPU when the deadline passed was {top}. Late starts are reported, and only limited "
+            f"scheduled thread at the intended release time was {top}. Late starts are reported, and only limited "
             f"when the budget sets late_cycles_max or deadline_misses_max")
+
+
+def wrap(line: str, width: int = 96) -> str:
+    import textwrap
+    if len(line) <= width:
+        return line
+    indent = " " * (len(line) - len(line.lstrip()) + 4)
+    return "\n".join(textwrap.wrap(line, width=width, subsequent_indent=indent,
+                                   break_long_words=False, break_on_hyphens=False))
 
 
 def text(d: dict) -> str:
@@ -111,7 +126,7 @@ def text(d: dict) -> str:
     lines.append(f"target {d['target']}  QNX {d['qnx_release'] or '?'} {d['machine']}  "
                  f"{d['events']} events over {d['span_us'] / 1000:.1f} ms  "
                  f"{'wide events, priorities known' if d['wide_events_with_priorities'] else 'fast events, no priorities'}")
-    for key in ("wake_latency", "start_lateness", "period_jitter", "cycle_elapsed", "mutex_blocked", "post_unlock_dispatch"):
+    for key in ("wake_latency", "start_lateness", "period_jitter", "cycle_elapsed", "response_time", "mutex_blocked", "post_unlock_dispatch"):
         s = d[key]
         lines.append(f"  {key:<21} n={s['count']:<5} p50={s['p50_us']:>8.1f} us  "
                      f"p99={s['p99_us']:>8.1f} us  max={s['max_us']:>8.1f} us")
@@ -151,7 +166,7 @@ def text(d: dict) -> str:
         lines.append(f"  ... and {len(d['inversion_candidates']) - 5} more")
     lines.append("")
     lines.append("RESULT: PASS" if d["pass"] else "RESULT: FAIL")
-    return "\n".join(lines)
+    return "\n".join(wrap(l) for l in lines)
 
 
 def to_json(d: dict) -> str:
@@ -177,33 +192,56 @@ def junit(d: dict, suite: str = "kevgate") -> str:
             f'tests="{len(cases)}" failures="{fails}" errors="0">\n' + "\n".join(cases) + "\n</testsuite>\n")
 
 
-def _bar_svg(values: list, limit: float | None, width: int = 640, height: int = 120) -> str:
+def _bar_svg(values: list, limit: float | None, width: int = 640, height: int = 150,
+             limit_kind: str = "", unit: str = "us") -> str:
+    """Bars per sample with a y axis in the given unit, an x axis (sample order) and a labelled limit line."""
     if not values:
         return "<p>No samples.</p>"
     if len(values) > 400:
         size = -(-len(values) // 400)
         values = [max(values[i:i + size]) for i in range(0, len(values), size)]
-    top = max(max(values), limit or 0) * 1.1 or 1.0
+    left, bottom, topm = 58, 22, 12
+    top = max(max(values), limit or 0, 0) * 1.1 or 1.0
+    low = min(min(values), 0)
+    if low < 0:
+        low *= 1.1
+    rng = top - low
+    ph = height - bottom - topm
+    y_of = lambda v: topm + (top - v) / rng * ph
     n = len(values)
-    step = width / n
+    pw = width - left - 10
+    step = pw / n
+    zero = y_of(0)
     bars = []
     for i, v in enumerate(values):
-        h = v / top * (height - 10)
+        yv = y_of(v)
         color = RED if limit is not None and v > limit else NAVY
-        bars.append(f'<rect x="{i * step:.2f}" y="{height - h:.2f}" width="{max(step - 0.5, 0.5):.2f}" '
-                    f'height="{h:.2f}" fill="{color}"/>')
+        bars.append(f'<rect x="{left + i * step:.2f}" y="{min(yv, zero):.2f}" width="{max(step - 0.5, 0.5):.2f}" '
+                    f'height="{abs(zero - yv):.2f}" fill="{color}"/>')
+    axes = [f'<line x1="{left}" x2="{left}" y1="{topm}" y2="{height - bottom}" stroke="#555"/>',
+            f'<line x1="{left}" x2="{width - 10}" y1="{zero:.2f}" y2="{zero:.2f}" stroke="#555"/>']
+    for v in (top / 1.1, low / 1.1 if low < 0 else 0):
+        axes.append(f'<text x="{left - 4}" y="{y_of(v) + 4:.2f}" font-size="10" text-anchor="end" fill="#555">{v:.0f}</text>')
+    axes.append(f'<text x="12" y="{topm + ph / 2:.1f}" font-size="10" fill="#555" transform="rotate(-90 12 {topm + ph / 2:.1f})">{unit}</text>')
+    axes.append(f'<text x="{left}" y="{height - 6}" font-size="10" fill="#555">1</text>')
+    axes.append(f'<text x="{width - 10}" y="{height - 6}" font-size="10" text-anchor="end" fill="#555">{n} (sample order)</text>')
     line = ""
     if limit is not None:
-        y = height - limit / top * (height - 10)
-        line = f'<line x1="0" x2="{width}" y1="{y:.2f}" y2="{y:.2f}" stroke="{RED}" stroke-dasharray="4 3"/>'
+        y = y_of(limit)
+        line = (f'<line x1="{left}" x2="{width - 10}" y1="{y:.2f}" y2="{y:.2f}" stroke="{RED}" stroke-dasharray="4 3"/>'
+                f'<text x="{left + 4}" y="{y - 3:.2f}" font-size="10" fill="{RED}" stroke="#fff" stroke-width="3" paint-order="stroke">'
+                f'{limit_kind} limit {limit:g} {unit}</text>')
     return (f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img">'
-            + "".join(bars) + line + "</svg>")
+            + "".join(axes) + "".join(bars) + line + "</svg>")
 
 
 def _pick_window(metrics, d, budget):
     """Window from the failing check: mutex finding or mutex limit -> longest block; otherwise the worst wakeup area."""
     failed = {v["check"] for v in d.get("verdicts", []) if not v["pass"]}
     waits = [w for w in metrics.mutex_waits if w.blocked_us is not None]
+    if failed & {"wake_latency_p99_us", "wake_latency_max_us"} and not (
+            d.get("inversion_candidates") or "mutex_block_max_us" in failed):
+        waits = []
     if waits and (d.get("inversion_candidates") or "mutex_block_max_us" in failed or
                   not (failed & {"wake_latency_p99_us", "wake_latency_max_us"})):
         w = max(waits, key=lambda x: x.blocked_us)
@@ -212,6 +250,8 @@ def _pick_window(metrics, d, budget):
     if metrics.cycles:
         # centre on the cycle with the largest start lateness
         c = max(metrics.cycles, key=lambda c: c["late_us"] or 0)
+        if failed & {"wake_latency_p99_us", "wake_latency_max_us"}:
+            return (c["start_us"] - 1200, c["start_us"] + 1500, None, "wake latency failure, around the cycle with the largest start lateness")
         return (c["start_us"] - 1200, c["start_us"] + 1500, None, "cycle with the largest start lateness")
     return (0, 2500, None, "start of trace")
 
@@ -298,9 +338,15 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
         f"<li>{'Priority inversion' if i['kind'] == 'inversion' else 'Priority inversion candidate'}: at "
         f"{i['at_us'] / 1000:.2f} ms (trace line {i['trace_line']}) the target was blocked "
         f"{i['wait_us']:.0f} us on mutex {html.escape(i['mutex'] or '?')}, unlock call from {html.escape(i['holder'] or '?')}. Ran meanwhile: "
-        + ", ".join(f"{html.escape(w['thread'])} ({w['us']:.0f} us)" for w in i["ran_meanwhile"][:4]) + "</li>"
+        + ", ".join(f"{html.escape(w['thread'])} ({w['us']:.0f} us"
+                    + (f", priority {'/'.join(map(str, w['priorities']))}" if w.get('priorities') else "") + ")"
+                    for w in i["ran_meanwhile"][:4])
+        + (f". Holder priority {'/'.join(map(str, i['holder_priorities']))}" if i.get("holder_priorities") else "")
+        + (f". Inversion time {i['inversion_us']:.0f} us" if i.get("kind") == "inversion" else "") + "</li>"
         for i in d["inversion_candidates"][:20]) or "<li>None found.</li>"
     invalid = "".join(f"<li>{html.escape(p)}</li>" for p in d.get("invalid", []))
+    if invalid:
+        rows = ""  # no PASS rows under an INVALID badge
     note = ("<p class=\"note\">This report was built from a synthetic fixture trace, not a capture "
             "from a QNX target.</p>" if d["synthetic_trace"] else "")
     if invalid:
@@ -312,7 +358,7 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
     timeline, why = _timeline_svg(metrics, d, budget, pid, tid, holder_tid) if pid else ("", "")
     late = d["late_cycles"]
     by = "".join(f"<tr><td>{html.escape(k)}</td><td>{v}</td></tr>"
-                 for k, v in d["late_starts_by_thread_on_cpu_at_deadline"].items())
+                 for k, v in d["late_starts_by_scheduled_thread_at_intended_release"].items())
     limited = any(k in lim for k in ("late_cycles_max", "deadline_misses_max", "start_lateness_p99_us"))
     late_note = "" if limited else " (not limited by this budget)"
     coverage = (f"<tr><td>cycle start markers seen</td><td>{d['cycles_seen']}</td></tr>"
@@ -328,7 +374,11 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
     deadlines = (f"<tr><td>late starts (at least one period late){late_note}</td><td>{late}</td></tr>"
                  f"<tr><td>start lateness p50 / p99 / max (us)</td><td>{d['start_lateness']['p50_us']:.0f} / "
                  f"{d['start_lateness']['p99_us']:.0f} / {d['start_lateness']['max_us']:.0f}</td></tr>"
-                 f"<tr><td>gaps in cycle numbers</td><td>{d['cycle_gaps']}</td></tr>")
+                 f"<tr><td>gaps in cycle numbers</td><td>{d['cycle_gaps']}</td></tr>"
+                 f"<tr><td>response time p99 / max (us), intended release to cycle end</td><td>"
+                 f"{d['response_time']['p99_us']:.0f} / {d['response_time']['max_us']:.0f}</td></tr>"
+                 f"<tr><td>cycles finished more than one period after the intended release</td>"
+                 f"<td>{d['cycles_finished_after_period']}</td></tr>")
     heading = "Priority inversions" if d.get("inversion_mode") == "priority" else "Priority inversion candidates"
     wake_lim = lim.get("wake_latency_max_us", lim.get("wake_latency_p99_us"))
     wake_lbl = "max" if "wake_latency_max_us" in lim else "p99"
@@ -344,13 +394,15 @@ def html_report(d: dict, metrics, budget: dict, title: str, trace=None, pid: int
 <p class="meta">Bars show reconstructed scheduled intervals: time a thread was running. Labels show the thread priority when the trace records it. Dashed lines are cycle starts. The red box is the blocked interval.</p>
 {timeline}
 <h2>Late starts (at least one period late){late_note}</h2><table>{deadlines}</table>
-<h3>Thread on the CPU when the deadline passed, for each late start</h3><table>{by or '<tr><td>None.</td></tr>'}</table>
+<h3>Scheduled thread at the intended release time, for each late start</h3><table>{by or '<tr><td>None.</td></tr>'}</table>
 <h2>Sample coverage</h2><table>{coverage}</table>
 <h2>Trace integrity</h2><table>{integrity}</table>
 <h2>Wake latency per wakeup (us), dashed line is the {wake_lbl} limit</h2>
-{_bar_svg(metrics.wake_latency.values_us, wake_lim)}
-<h2>Cycle start lateness per cycle (us)</h2>
-{_bar_svg(metrics.start_lateness.values_us, lim.get('period_us'))}
+{_bar_svg(metrics.wake_latency.values_us, wake_lim, limit_kind=wake_lbl)}
+<h2>Cycle start lateness per cycle (us), dashed line is one period</h2>
+{_bar_svg(metrics.start_lateness.values_us, lim.get('period_us'), limit_kind="one period")}
+<h2>Response time per cycle, intended release to cycle end (us), dashed line is one period</h2>
+{_bar_svg([c['response_us'] for c in metrics.cycles if c.get('response_us') is not None], lim.get('period_us'), limit_kind="one period")}
 <h2>{heading}</h2><ul>{inv}</ul>
 </body></html>
 """

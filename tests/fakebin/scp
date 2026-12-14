@@ -1,0 +1,9 @@
+#!/bin/sh
+echo "scp $*" >> "$FAKE_LOG"
+[ "$FAKE_MODE" = scp_fail ] && exit 1
+src=""; dst=""
+for a in "$@"; do case "$a" in -o) skip=1;; *) if [ "${skip:-0}" = 1 ]; then skip=0; else src="$dst"; dst="$a"; fi;; esac; done
+case "$src" in
+  *:*) f=${src#*:}; cp "$FAKE_REMOTE/$(basename "$f")" "$dst" || exit 1 ;;
+esac
+exit 0

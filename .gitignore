@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 rtbench
+rtbench.exe
 rtbench-host
 *.kev
 tests/_out.*

@@ -7,6 +7,7 @@ lock_holder_tid = 3  # the low priority logger that shares the mutex
 [events]
 cycle_start = 100    # USREVENT id emitted at the top of each cycle, d0 = cycle number
 cycle_end = 101      # USREVENT id emitted when the cycle work is done
+lateness_in_d1 = true
 
 [budget]
 period_us = 1000

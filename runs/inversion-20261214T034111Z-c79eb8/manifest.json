@@ -1,0 +1,32 @@
+{
+  "run_id": "20261214T034111Z-c79eb8",
+  "target": "root@192.168.56.101",
+  "fault": "inversion",
+  "burn_us": 2000,
+  "budget": "C:\\Users\\user\\kevgate-qnx\\r4\\budgets\\rtbench.toml",
+  "budget_sha256": "c715d00bf0b2800865f6c060e4235263c9b0e65b813dc424d7ef652ea2bfbb1d",
+  "remote_dir": "/tmp",
+  "remote_kev": "/dev/shmem/kevgate-inversion-20261214T034111Z-c79eb8.kev",
+  "steps": [
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\qcc.EXE' -Vgcc_ntox86_64 -O2 -Wall -Wextra -o 'runs\\inversion-20261214T034111Z-c79eb8\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r4\\target\\rtbench.c'",
+    "+ ssh -o Ciphers=aes128-ctr -o MACs=hmac-sha2-256 -o BatchMode=yes -o ConnectTimeout=10 -o IdentityFile=C:/Users/user/kevgate-qnx/kq_key root@192.168.56.101 'test -d /tmp && test -d /dev/shmem && command -v tracelogger >/dev/null && echo preflight-ok'",
+    "+ scp -o Ciphers=aes128-ctr -o MACs=hmac-sha2-256 -o BatchMode=yes -o ConnectTimeout=10 -o IdentityFile=C:/Users/user/kevgate-qnx/kq_key 'runs\\inversion-20261214T034111Z-c79eb8\\rtbench' 'C:\\Users\\user\\kevgate-qnx\\r4\\target\\capture.sh' root@192.168.56.101:/tmp/",
+    "+ ssh -o Ciphers=aes128-ctr -o MACs=hmac-sha2-256 -o BatchMode=yes -o ConnectTimeout=10 -o IdentityFile=C:/Users/user/kevgate-qnx/kq_key root@192.168.56.101 'cd /tmp && chmod +x rtbench capture.sh'",
+    "+ ssh -o Ciphers=aes128-ctr -o MACs=hmac-sha2-256 -o BatchMode=yes -o ConnectTimeout=10 -o IdentityFile=C:/Users/user/kevgate-qnx/kq_key root@192.168.56.101 'cd /tmp && sh ./capture.sh inversion kevgate-inversion-20261214T034111Z-c79eb8 2000'",
+    "+ scp -o Ciphers=aes128-ctr -o MACs=hmac-sha2-256 -o BatchMode=yes -o ConnectTimeout=10 -o IdentityFile=C:/Users/user/kevgate-qnx/kq_key root@192.168.56.101:/dev/shmem/kevgate-inversion-20261214T034111Z-c79eb8.kev 'runs\\inversion-20261214T034111Z-c79eb8\\inversion.kev'",
+    "+ 'C:/Users/user/qnx800/host/win64/x86_64/usr/bin\\traceprinter.EXE' -f 'runs\\inversion-20261214T034111Z-c79eb8\\inversion.kev' -o 'runs\\inversion-20261214T034111Z-c79eb8\\inversion.txt'"
+  ],
+  "rtbench_sha256": "0fa1982b7cd4a960717b7c766a9c9d74a33e0005d68269af359a374991b67ce0",
+  "rtbench_source_sha256": "641c4898d543d6c24235712e08a5b6232698ced99a8a020be0f28a7869d3b1bb",
+  "result": "FAIL",
+  "exit_code": 1,
+  "files": {
+    "inversion.html": "28b866eefa361d194b6dc279ea84ac55aff4a6a13e8db3be839cb5b72e48f902",
+    "inversion.json": "caddbc9a0330247572fbaa076735b91cbf1db0f0bb1c7d38ff1c406e11d8129a",
+    "inversion.kev": "ab1ac84ded10c97ae27df90a7f3be32fbe09815811c840590c3be7b1688eae49",
+    "inversion.txt": "59525a5cd5f3030a104a37db1fd97bd289f7468370e7e0b7386fd757b569b1e0",
+    "inversion.txt.out": "08f5d90f1d803a22ddfb6be9770d13a1e55f072f3667d16c8b03423520d919e7",
+    "inversion.xml": "d748e642c717af21327aa67ce928acf8551d97c6077a4da1b6c3e2e65ba60f39",
+    "rtbench": "0fa1982b7cd4a960717b7c766a9c9d74a33e0005d68269af359a374991b67ce0"
+  }
+}

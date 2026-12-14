@@ -110,12 +110,14 @@ def _split_rest(cls: str, rest: str) -> tuple[str, dict]:
     return name, params
 
 
-CONT_RE = re.compile(r'^\s*(?:[A-Za-z_][\w()>.\-]*\s*:|"\s*\()')
+CONT_RE = re.compile(r'^\s*(?:[A-Za-z_][\w()>.\[\]\-]*\s*[:(]|"\s*\()')
 
 
 def _is_continuation(raw: str, line: str) -> bool:
     if raw[:1].isspace():
-        return True
+        # an indented line is a continuation only if it looks like one (key:value, key(...), "--")
+        body = line.strip()
+        return bool(CONT_RE.match(body)) or body.startswith("--") or body == ""
     return bool(CONT_RE.match(line)) and not line.startswith("t:")
 
 
@@ -224,5 +226,9 @@ def load(path: str, traceprinter: str | None = None) -> Trace:
             )
         out = subprocess.run([tool, "-f", path], check=True, capture_output=True, text=True)
         return parse_text(out.stdout)
+    if path.endswith(".gz"):
+        import gzip
+        with gzip.open(path, "rt", encoding="utf-8", errors="replace") as fh:
+            return parse_text(fh.read())
     with open(path, encoding="utf-8", errors="replace") as fh:
         return parse_text(fh.read())

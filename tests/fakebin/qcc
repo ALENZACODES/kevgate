@@ -1,0 +1,5 @@
+#!/bin/sh
+echo "qcc $*" >> "$FAKE_LOG"
+[ "$FAKE_MODE" = build_fail ] && exit 1
+while [ $# -gt 0 ]; do [ "$1" = -o ] && { shift; out=$1; }; shift; done
+echo fake-binary > "$out"

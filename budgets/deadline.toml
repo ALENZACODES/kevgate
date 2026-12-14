@@ -21,3 +21,4 @@ expected_cycles = 2000  # rtbench runs 2,000 cycles; fewer complete cycles means
 min_wake_samples = 500  # a trace with too few wakeups cannot support a p99
 deadline_us = 1000
 deadline_misses_max = 0
+completion_misses_max = 0  # cycles whose end marker is more than deadline_us after the intended release
