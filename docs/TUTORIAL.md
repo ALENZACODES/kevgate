@@ -29,7 +29,7 @@ python3 -m unittest discover -s tests -b
 On Windows use `py` instead of `python3`. The last lines are:
 
 ```
-Ran 87 tests in 30.079s
+Ran 100 tests
 
 OK
 ```
@@ -51,7 +51,7 @@ target 3764248/2 rtbench  QNX 8.0.0 x86pc  36548 events over 4002.0 ms  wide eve
   wake_latency          n=965   p50=    15.3 us  p99=   103.1 us  max=   571.6 us
   start_lateness        n=2000  p50=   944.0 us  p99=  2600.5 us  max=  8547.0 us
 ...
-  [PASS] wake_latency_p99_us      measured     103.1  limit     250.0
+  [PASS] wake_latency_p95_us      measured      45.1  limit     250.0
   [PASS] elapsed_p99_us           measured     162.4  limit     350.0
   [PASS] mutex_block_max_us       measured       0.0  limit     400.0
   [PASS] cycle_gaps_max           measured       0.0  limit       0.0
@@ -78,7 +78,7 @@ Shortened to the result lines:
   priority inheritance: the holder ran at the target priority 40 in 0 of 34 blocks; a lower
       priority thread other than the holder ran in 22 of 34 blocks
 ...
-  [PASS] wake_latency_p99_us      measured      66.8  limit     250.0
+  [PASS] wake_latency_p95_us      measured      43.2  limit     250.0
   [PASS] elapsed_p99_us           measured     230.1  limit     350.0
   [FAIL] mutex_block_max_us       measured   11383.2  limit     400.0
   [PASS] cycle_gaps_max           measured       0.0  limit       0.0
@@ -105,7 +105,7 @@ echo $?
   priority inheritance: the holder ran at the target priority 40 in 46 of 46 blocks; a lower
       priority thread other than the holder ran in 0 of 46 blocks
 ...
-  [PASS] wake_latency_p99_us      measured     125.4  limit     250.0
+  [PASS] wake_latency_p95_us      measured      46.5  limit     250.0
   [PASS] elapsed_p99_us           measured     215.9  limit     350.0
   [PASS] mutex_block_max_us       measured     129.1  limit     400.0
   [PASS] cycle_gaps_max           measured       0.0  limit       0.0
@@ -202,7 +202,7 @@ lateness_in_d1 = true # rtbench writes the start lateness in us into d1 of the c
 
 [budget]
 period_us = 1000
-wake_latency_p99_us = 250
+wake_latency_p95_us = 250
 elapsed_p99_us = 350
 mutex_block_max_us = 400
 cycle_gaps_max = 0
@@ -227,7 +227,7 @@ python3 -m kevgate diff traces/wide-inversion.txt traces/wide-recovery.txt --bud
 
 ```
 check                      baseline  candidate    change  limit
-wake_latency_p99_us            66.8      125.4     +58.6  250.0
+wake_latency_p95_us            43.2       46.5      +3.2  250.0
 elapsed_p99_us                230.1      215.9     -14.2  350.0
 mutex_block_max_us          11383.2      129.1  -11254.2  400.0
 cycle_gaps_max                  0.0        0.0      +0.0  0.0
@@ -239,16 +239,16 @@ RESULT: PASS
 
 ## 7. Exercise: change a budget
 
-Copy the budget and tighten the wake latency limit from 250 to 100 us:
+Copy the budget and tighten the wake latency p95 limit from 250 to 40 us:
 
 ```
-sed 's/^wake_latency_p99_us = 250/wake_latency_p99_us = 100/' budgets/rtbench.toml > tight.toml
+sed 's/^wake_latency_p95_us = 250/wake_latency_p95_us = 40/' budgets/rtbench.toml > tight.toml
 python3 -m kevgate check traces/wide-clean.txt --budget tight.toml
 echo $?
 ```
 
 ```
-  [FAIL] wake_latency_p99_us      measured     103.1  limit     100.0
+  [FAIL] wake_latency_p95_us      measured      45.1  limit      40.0
 RESULT: FAIL
 ```
 

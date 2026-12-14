@@ -4,7 +4,7 @@ kevgate turns QNX OS 8.0 kernel event traces into timing tests that pass or fail
 
 You capture a trace with `tracelogger` while your real-time code runs, convert it with `traceprinter`, and give kevgate a small budget file. kevgate measures wake latency, cycle start lateness, cycle elapsed time and mutex blocked time for one thread from the kernel's own THREADY, THRUNNING and THMUTEX events, the SYNC_MUTEX_LOCK and SYNC_MUTEX_UNLOCK calls, and your TraceEvent() user markers. It checks them against the budget and exits 0 (PASS), 1 (FAIL), 2 (INVALID TRACE) or 3 (CONFIG ERROR, a wrong budget file). The verdict comes only from the budget checks. When a thread is blocked on a mutex longer than the budget and another thread ran during the wait, kevgate names that thread, the mutex address and the thread that issued the matched unlock call.
 
-Demo video: (link to the new recording goes here)
+Demo video: https://youtu.be/R21wlAxOmiY
 
 ## Status
 
@@ -187,7 +187,7 @@ lateness_in_d1 = true
 
 [budget]
 period_us = 1000
-wake_latency_p99_us = 250
+wake_latency_p95_us = 250
 elapsed_p99_us = 350
 mutex_block_max_us = 400
 expected_cycles = 2000
