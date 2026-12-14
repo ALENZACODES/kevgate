@@ -218,5 +218,5 @@ Other keys: `wake_latency_p99_us`, `expected_cycles`, `cycles_min`, `min_wake_sa
 
 ## Licence
 
-MIT. Copyright 2026 John Khan, Toronto, Ontario.
+MIT. Copyright 2026 John K, Toronto, Ontario.
 

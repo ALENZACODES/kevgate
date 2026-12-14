@@ -28,7 +28,7 @@
   "cleanup": "kept (--keep-remote)",
   "exit_code": 1,
   "files": {
-    "recovery.html": "5b12eee0ec8af20f412b8485d319a6c3a9e8fc2658f0f83a3eff5c820ab2cffd",
+    "recovery.html": "ac98bae68ed82e4b0867d11461f97332da026d0f530830a50b01297a11dd9799",
     "recovery.json": "1b727ba4be021c13e2ac6b671deac4102278407d41446a0442675607d74a967e",
     "recovery.kev": "4fe3cf52aa0ceeb9d8b00bab3f2cae3ac9fb58008c71e5c76f1fc93aac2645ed",
     "recovery.txt": "2e59309f23d3a3eeff0d30c6ee6d4f7460cd1eb29070da6f14c5f2bebd4c7ea3",

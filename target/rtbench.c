@@ -28,7 +28,7 @@
  * Build on Linux: cc -O2 -pthread -o rtbench rtbench.c  (no trace events,
  *                 only the self measured summary, for a host smoke test)
  *
- * Copyright (c) 2026 John Khan. MIT licence.
+ * Copyright (c) 2026 John K. MIT licence.
  */
 #define _GNU_SOURCE
 #include <errno.h>

@@ -28,7 +28,7 @@
   "cleanup": "kept (--keep-remote)",
   "exit_code": 1,
   "files": {
-    "inversion.html": "fb6827971aa3c549723a63178f5cf62b9f907866541cb1312c907e9521eb5576",
+    "inversion.html": "aa662305f25cb8523c237af964e4185b7d19cfb9bfb7c13b382ada9794fb93a7",
     "inversion.json": "ff8e4240a1b9ff8d85e11fed43ba1ccb69ae2142a0d3b7ff49c12b2cfc3286d0",
     "inversion.kev": "05436e1776ebfd3ea5d29d454e3c1b5f0305d2f1f09c76d9c52129a6b2b8ed72",
     "inversion.txt": "f8367242f387553ced6823fab2976de31417338610cdb5882497b555e1df5295",
