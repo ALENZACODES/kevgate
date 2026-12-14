@@ -24,7 +24,7 @@ C, Python, QNX SDP 8.0, qcc, tracelogger, traceprinter, VirtualBox, GitHub Actio
 
 ## Video demo link
 
-https://youtu.be/d8J1faTXNvc (2:32)
+https://youtu.be/d8J1faTXNvc
 
 ## About the project (story)
 
